@@ -1,6 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { CalendarCheck, Flame, RotateCcw, Search, Star, Trash2, Trophy } from 'lucide-react';
+import { RotateCcw, Trash2 } from 'lucide-react';
+import {
+  GamingQuestDoneIcon,
+  GamingRadarSearchIcon,
+  GamingRankStarIcon,
+  GamingStreakFlameIcon,
+  GamingTrophyIcon,
+} from './GamingIcons';
 import { GameItem } from '../types';
 import {
   computeGameXp,
@@ -140,7 +147,7 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
           className="glass-panel-strong p-4 sm:p-5 flex flex-col items-center text-center gap-2"
         >
           <div className="w-10 h-10 theme-radius-small rgb-active-chip flex items-center justify-center shrink-0">
-            <CalendarCheck className="w-5 h-5" />
+            <GamingQuestDoneIcon className="w-5 h-5" />
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-center gap-2 flex-wrap">
@@ -150,7 +157,7 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
                   : `Oggi hai completato ${stats.todayGames.length} giochi`}
               </p>
               <span className="font-mono tabular-nums text-xs font-bold rgb-text inline-flex items-center gap-1 shrink-0">
-                <Flame className="w-3.5 h-3.5 text-pink-500" />+{stats.todayXp} XP oggi
+                <GamingStreakFlameIcon className="w-3.5 h-3.5 text-pink-500" />+{stats.todayXp} XP oggi
               </span>
             </div>
             <p className="text-[13px] theme-text-secondary leading-relaxed max-w-md mx-auto">
@@ -171,7 +178,7 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
         transition={{ duration: 0.24, delay: 0.06, ease: CALM_EASE }}
         className="relative"
       >
-        <Search className="w-4 h-4 theme-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <GamingRadarSearchIcon className="w-4 h-4 theme-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           value={search}
@@ -190,7 +197,7 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
           className="glass-panel p-8 text-center space-y-2"
         >
           <div className="w-12 h-12 glass-well theme-accent flex items-center justify-center mx-auto mb-2">
-            <Trophy className="w-5 h-5" />
+            <GamingTrophyIcon className="w-5 h-5" />
           </div>
           <p className="font-display text-lg font-bold uppercase tracking-wide theme-text">
             {search.trim() ? 'Nessun gioco completato trovato' : 'Nessun gioco completato ancora'}
@@ -280,11 +287,7 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
                               : 'theme-text-muted hover:text-amber-400 theme-row-hover'
                           }`}
                         >
-                          <Star
-                            className="w-5 h-5"
-                            fill={active ? 'currentColor' : 'none'}
-                            strokeWidth={1.8}
-                          />
+                          <GamingRankStarIcon className="w-5 h-5" filled={active} />
                         </motion.button>
                       );
                     })}

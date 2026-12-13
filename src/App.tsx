@@ -1,14 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Gamepad2, ListChecks, Plus, Settings, Trophy } from 'lucide-react';
 import { AddGamesSheet } from './components/AddGamesSheet';
 import { AdessoView } from './components/AdessoView';
 import { BacklogView } from './components/BacklogView';
 import { CompletedView } from './components/CompletedView';
 import { CompletionModal } from './components/CompletionModal';
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
+import {
+  GamingControllerIcon,
+  GamingDeviceIcon,
+  GamingLibraryIcon,
+  GamingPlusIcon,
+  GamingSettingsIcon,
+  GamingTrophyIcon,
+} from './components/GamingIcons';
 import { SettingsModal } from './components/SettingsModal';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { DEFAULT_GAMES } from './data/presets';
 import { GameItem, SortStrategy } from './types';
 import { computePlayerGamification } from './utils/gamification';
@@ -55,9 +63,9 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
+  const { isInstallable, isInstalled, install } = usePWAInstall();
   const [activeTab, setActiveTab] = useState<ActiveTab>('adesso');
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [isFabMenuOpen, setIsFabMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [celebratingGameId, setCelebratingGameId] = useState<string | null>(null);
   const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
@@ -455,7 +463,6 @@ export default function App() {
   };
 
   const openAddSheet = () => {
-    setIsFabMenuOpen(false);
     flushSync(() => {
       setIsAddOpen(true);
     });
@@ -502,9 +509,9 @@ export default function App() {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { id: 'adesso', label: 'Adesso', icon: Gamepad2 },
-    { id: 'backlog', label: 'Backlog', icon: ListChecks },
-    { id: 'completati', label: 'Completati', icon: Trophy },
+    { id: 'adesso', label: 'Adesso', icon: GamingControllerIcon },
+    { id: 'backlog', label: 'Backlog', icon: GamingLibraryIcon },
+    { id: 'completati', label: 'Completati', icon: GamingTrophyIcon },
   ];
 
   const isRgbTheme = themeSettings.style === 'rgb';
@@ -561,8 +568,20 @@ export default function App() {
             <span className="rgb-text">Trimmer</span>
           </button>
 
-          {/* Right Zone: Settings Button */}
-          <div className="justify-self-end flex items-center">
+          {/* Right Zone: Install (when web-installable) + Settings Button */}
+          <div className="justify-self-end flex items-center gap-1">
+            {isInstallable && !isInstalled && (
+              <button
+                type="button"
+                onClick={() => void install()}
+                aria-label="Installa app su Android"
+                title="Installa app"
+                className="min-h-[38px] px-2.5 py-1.5 rgb-active-chip theme-radius-small font-display text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <GamingDeviceIcon className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Installa</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
@@ -570,7 +589,7 @@ export default function App() {
               title="Impostazioni"
               className="min-h-[44px] min-w-[44px] flex items-center justify-center theme-icon-btn cursor-pointer"
             >
-              <Settings className="w-5 h-5" />
+              <GamingSettingsIcon className="w-5 h-5" />
             </button>
           </div>
         </div>
@@ -749,59 +768,16 @@ export default function App() {
         </div>
       </nav>
 
-      {/* FAB Speed-Dial Backdrop */}
-      <AnimatePresence>
-        {isFabMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setIsFabMenuOpen(false)}
-            className="fixed inset-0 z-[44] theme-backdrop backdrop-blur-sm"
-            aria-hidden="true"
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Bottom-Right Circular + FAB & Action Menu */}
-      <div className="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-[45] flex flex-col items-end gap-3">
-        <AnimatePresence>
-          {isFabMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 12, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.95 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-              role="menu"
-              aria-label="Azioni rapide"
-              className="flex flex-col items-end gap-2.5"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={openAddSheet}
-                className="min-h-[48px] pl-4 pr-3 py-2.5 glass-panel-strong theme-text active:scale-[0.98] transition-all flex items-center gap-3 cursor-pointer whitespace-nowrap"
-              >
-                <span className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider">
-                  Aggiungi gioco
-                </span>
-                <span className="w-8 h-8 theme-radius-small rgb-active-chip flex items-center justify-center shrink-0">
-                  <Gamepad2 className="w-4 h-4 stroke-[2.2]" />
-                </span>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
+      {/* Bottom-Right Circular + FAB (opens Add Game sheet directly) */}
+      <div className="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-[45] flex flex-col items-end">
         <motion.button
           type="button"
           whileTap={{ scale: 0.92 }}
           whileHover={{ scale: 1.05 }}
           transition={{ duration: 0.14 }}
-          onClick={() => setIsFabMenuOpen((open) => !open)}
-          aria-label={isFabMenuOpen ? 'Chiudi menu rapido' : 'Apri menu aggiungi'}
-          aria-expanded={isFabMenuOpen}
+          onClick={openAddSheet}
+          aria-label="Aggiungi gioco"
+          title="Aggiungi gioco"
           className={`relative w-14 h-14 rounded-full overflow-hidden cursor-pointer ${
             isRgbTheme
               ? 'p-[2px] shadow-[0_0_26px_rgba(0,245,212,0.34),0_0_28px_rgba(241,91,181,0.28)]'
@@ -821,13 +797,7 @@ export default function App() {
               color: 'var(--app-fab-text)',
             }}
           >
-            <motion.span
-              animate={{ rotate: isFabMenuOpen ? 45 : 0 }}
-              transition={{ duration: 0.18, ease: [0.25, 0.1, 0.25, 1] }}
-              className="flex items-center justify-center"
-            >
-              <Plus className="w-6 h-6 stroke-[2.5]" />
-            </motion.span>
+            <GamingPlusIcon className="w-6 h-6" />
           </span>
         </motion.button>
       </div>

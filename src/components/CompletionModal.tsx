@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Star, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { GamingRankStarIcon } from './GamingIcons';
 import { GameItem } from '../types';
 import { computeGameXp, isSameLocalDay } from '../utils/gamification';
 import { formatHoursLabel, getTargetHours } from '../utils/scheduler';
@@ -309,11 +310,7 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({
                             : 'glass-well theme-text-muted hover:text-amber-400'
                         }`}
                       >
-                        <Star
-                          className="w-7 h-7"
-                          fill={active ? 'currentColor' : 'none'}
-                          strokeWidth={1.7}
-                        />
+                        <GamingRankStarIcon className="w-7 h-7" filled={active} />
                       </motion.button>
                     );
                   })}

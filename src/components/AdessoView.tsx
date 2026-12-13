@@ -1,19 +1,15 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react';
 import {
-  CalendarClock,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Gamepad2,
-  Layers,
-  Minus,
-  Play,
-  Plus,
-  Sparkles,
-  X,
-} from 'lucide-react';
+  GamingChronoIcon,
+  GamingComboBladesIcon,
+  GamingControllerIcon,
+  GamingPlayTriggerIcon,
+  GamingQuestDoneIcon,
+  GamingQuestTimerIcon,
+  GamingRankStarIcon,
+} from './GamingIcons';
 import { SESSION_LENGTH_PRESETS, WEEKLY_HOURS_PRESETS } from '../data/presets';
 import { BacklogPlan, ComboRecommendation, DynamicProposal, PlannedGameResult } from '../types';
 import { formatHoursLabel, formatHoursShort } from '../utils/scheduler';
@@ -77,12 +73,14 @@ const SessionProgressGauge: React.FC<{ progressPct: number }> = ({ progressPct }
             {clamped}%
           </span>
         ) : (
-          <Gamepad2 className="w-4 h-4 theme-accent" />
+          <GamingControllerIcon className="w-4 h-4 theme-accent" />
         )}
       </div>
     </div>
   );
 };
+
+type AdessoSubTab = 'sessioni' | 'ore' | 'combo';
 
 export const AdessoView: React.FC<AdessoViewProps> = ({
   plan,
@@ -101,6 +99,9 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
 }) => {
   const { acceptedGames, proposals, combos, orderedPlan, weeklyRecommendation } = plan;
 
+  const [subTab, setSubTab] = useState<AdessoSubTab>(() =>
+    acceptedGames.length > 0 ? 'sessioni' : 'ore'
+  );
   const [hoursEditorId, setHoursEditorId] = useState<string | null>(null);
   const [totalHoursInput, setTotalHoursInput] = useState<string>('0');
   const [activeProposalIdx, setActiveProposalIdx] = useState(0);
@@ -254,6 +255,14 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
       comboCarouselRef.current.scrollTo({ left: 0, behavior: 'smooth' });
     }
   }, [combos.length]);
+
+  useEffect(() => {
+    if (subTab === 'ore') {
+      setActiveProposalIdx(0);
+    } else if (subTab === 'combo') {
+      setActiveComboIdx(0);
+    }
+  }, [subTab]);
 
   const scrollToCombo = (targetIndex: number) => {
     const container = comboCarouselRef.current;
@@ -435,7 +444,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
                   : 'glass-btn-soft'
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <GamingChronoIcon className="w-3.5 h-3.5" />
               <span>Ore</span>
             </motion.button>
 
@@ -445,7 +454,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
               onClick={() => onMarkCompleted(item.game.id)}
               className="min-h-[40px] px-3 py-2 glass-btn-soft text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Check className="w-3.5 h-3.5 stroke-[2.6] theme-accent" />
+              <GamingQuestDoneIcon className="w-3.5 h-3.5 theme-accent" />
               <span>Finito</span>
             </motion.button>
           </div>
@@ -571,7 +580,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
         <div className="space-y-1.5 w-full flex flex-col items-center text-center">
           {prop.isRecommended && (
             <span className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 theme-radius-small rgb-active-chip font-display text-[10px] font-bold uppercase tracking-widest mb-0.5">
-              <Sparkles className="w-3 h-3" />
+              <GamingRankStarIcon className="w-3 h-3" />
               <span>Consigliato</span>
             </span>
           )}
@@ -615,10 +624,11 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
           onClick={() => {
             scrollBehaviorRef.current = 'smooth';
             onAcceptGame(item.game.id);
+            setSubTab('sessioni');
           }}
           className="w-full min-h-[44px] px-4 py-2 glass-btn-primary text-sm font-bold uppercase tracking-widest inline-flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Play className="w-4 h-4 fill-current" />
+          <GamingPlayTriggerIcon className="w-4 h-4" />
           <span>Gioca</span>
         </motion.button>
       </motion.div>
@@ -785,12 +795,12 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
               >
                 {isInSession ? (
                   <>
-                    <Check className="w-3.5 h-3.5" />
+                    <GamingQuestDoneIcon className="w-3.5 h-3.5" />
                     <span>In sessione</span>
                   </>
                 ) : (
                   <>
-                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <GamingPlayTriggerIcon className="w-3.5 h-3.5" />
                     <span>Gioca questo</span>
                   </>
                 )}
@@ -810,10 +820,11 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
               comboItem.games[0].planned.game.id,
               comboItem.games[1].planned.game.id
             );
+            setSubTab('sessioni');
           }}
           className="w-full min-h-[44px] px-4 py-2 glass-btn-primary text-xs sm:text-sm font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Play className="w-4 h-4 fill-current" />
+          <GamingPlayTriggerIcon className="w-4 h-4" />
           <span>Avvia combo (entrambi in sessione)</span>
         </motion.button>
       )}
@@ -831,7 +842,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
       >
         <div className="flex flex-col items-center text-center gap-1.5">
           <div className="flex items-center justify-center gap-2">
-            <Layers className="w-4 h-4 theme-accent" />
+            <GamingComboBladesIcon className="w-4 h-4 theme-accent" />
             <span className="font-display text-xs font-bold uppercase tracking-[0.16em] rgb-text">
               Consiglio Combo · Opzionale
             </span>
@@ -940,7 +951,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
       >
         <div className="flex flex-col items-center text-center space-y-1.5">
           <div className="flex items-center justify-center gap-2">
-            <CalendarClock className="w-4 h-4 theme-accent" />
+            <GamingQuestTimerIcon className="w-4 h-4 theme-accent" />
             <span className="font-display text-xs font-bold uppercase tracking-[0.16em] rgb-text">
               Piano settimanale
             </span>
@@ -1002,7 +1013,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
             <div className="h-[2px] w-full rgb-led-strip" aria-hidden="true" />
             <div className="p-4 sm:p-5 flex flex-col items-center text-center space-y-2.5">
               <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1 theme-radius-small rgb-active-chip font-display text-[11px] font-bold uppercase tracking-widest">
-                <Sparkles className="w-3.5 h-3.5" />
+                <GamingRankStarIcon className="w-3.5 h-3.5" />
                 <span>Consigliato</span>
               </span>
 
@@ -1026,10 +1037,11 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
                 onClick={() => {
                   scrollBehaviorRef.current = 'smooth';
                   onAcceptGame(weeklyRecommendation.planned.game.id);
+                  setSubTab('sessioni');
                 }}
                 className="w-full max-w-xs min-h-[44px] px-4 py-2 glass-btn-primary text-sm font-bold uppercase tracking-widest inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Play className="w-4 h-4 fill-current" />
+                <GamingPlayTriggerIcon className="w-4 h-4" />
                 <span>Gioca</span>
               </motion.button>
             </div>
@@ -1136,67 +1148,200 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
       </motion.section>
     ) : null;
 
+  const subTabItems: Array<{
+    id: AdessoSubTab;
+    label: string;
+    count?: number;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      id: 'sessioni',
+      label: 'Sessioni',
+      count: acceptedGames.length,
+      icon: GamingControllerIcon,
+    },
+    {
+      id: 'ore',
+      label: 'Ore',
+      icon: GamingQuestTimerIcon,
+    },
+    {
+      id: 'combo',
+      label: 'Combo',
+      count: combos.length,
+      icon: GamingComboBladesIcon,
+    },
+  ];
+
+  const emptyActiveSessionsCard = (
+    <section className="glass-panel hud-corners p-6 flex flex-col items-center text-center space-y-3">
+      <div className="w-12 h-12 glass-well flex items-center justify-center theme-accent">
+        <GamingControllerIcon className="w-6 h-6" />
+      </div>
+      <div className="space-y-1">
+        <h2 className="font-display text-lg font-bold uppercase tracking-wide theme-text">
+          {orderedPlan.length === 0 ? 'La tua lista è ancora vuota' : 'Nessuna sessione attiva'}
+        </h2>
+        <p className="text-[13px] theme-text-muted max-w-md mx-auto">
+          {orderedPlan.length === 0
+            ? 'Tocca il tasto + in basso a destra per aggiungere il tuo primo gioco al backlog.'
+            : 'Scegli quanto tempo hai questa settimana nella scheda Ore oppure abbina due giochi nella scheda Combo.'}
+        </p>
+      </div>
+      {orderedPlan.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setSubTab('ore')}
+            className="min-h-[42px] px-4 py-2 glass-btn-primary text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <GamingQuestTimerIcon className="w-4 h-4" />
+            <span>Vai a Ore e consigli</span>
+          </button>
+          {combos.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSubTab('combo')}
+              className="min-h-[42px] px-4 py-2 glass-btn-soft text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <GamingComboBladesIcon className="w-4 h-4" />
+              <span>Vedi Combo</span>
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+
+  const emptyBacklogCard = (
+    <section className="glass-panel hud-corners p-6 flex flex-col items-center text-center space-y-2">
+      <div className="w-12 h-12 glass-well flex items-center justify-center theme-accent">
+        <GamingControllerIcon className="w-6 h-6" />
+      </div>
+      <p className="font-display text-lg font-bold uppercase tracking-wide theme-text">
+        La tua lista è ancora vuota
+      </p>
+      <p className="text-[13px] theme-text-muted max-w-md">
+        Tocca il tasto + in basso a destra per aggiungere il primo titolo e ricevere consigli su misura.
+      </p>
+    </section>
+  );
+
+  const emptyComboCard = (
+    <section className="glass-panel hud-corners p-6 flex flex-col items-center text-center space-y-3">
+      <div className="w-12 h-12 glass-well flex items-center justify-center theme-accent">
+        <GamingComboBladesIcon className="w-6 h-6" />
+      </div>
+      <div className="space-y-1">
+        <h2 className="font-display text-lg font-bold uppercase tracking-wide theme-text">
+          Nessuna combo disponibile
+        </h2>
+        <p className="text-[13px] theme-text-muted max-w-md mx-auto">
+          Servono almeno 2 giochi disponibili nel backlog per creare abbinamenti rapidi da alternare.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => setSubTab(hasActiveGames ? 'sessioni' : 'ore')}
+        className="min-h-[42px] px-4 py-2 glass-btn-soft text-xs font-bold uppercase tracking-wider cursor-pointer"
+      >
+        {hasActiveGames ? 'Torna alle sessioni attive' : 'Vai alla scheda Ore'}
+      </button>
+    </section>
+  );
+
   return (
-    <div className="space-y-6 pb-8">
-      {/* 1. Active games in session (top priority when present) */}
-      {hasActiveGames && activeSessionSection}
+    <div className="space-y-5 pb-8">
+      {/* Top 3 Clickable Section Tabs */}
+      <div
+        role="tablist"
+        aria-label="Sezioni schermata Adesso"
+        className="glass-panel p-1.5 grid grid-cols-3 gap-1.5"
+      >
+        {subTabItems.map((tab) => {
+          const Icon = tab.icon;
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSubTab(tab.id)}
+              className={`min-h-[44px] px-2 py-2 theme-radius-control font-display text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                active
+                  ? 'rgb-active-chip'
+                  : 'theme-text-muted hover:theme-text theme-row-hover'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="truncate">{tab.label}</span>
+              {typeof tab.count === 'number' && tab.count > 0 && (
+                <span className="font-mono text-[11px] tabular-nums opacity-85 shrink-0">
+                  ({tab.count})
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-      {/* 2. Weekly free-hours planner + Consigliato spotlight */}
-      {weeklyPlannerSection && (
-        <>
-          {hasActiveGames && (
-            <div className="py-1" role="separator">
-              <div className="rgb-led-divider" />
-            </div>
-          )}
-          {weeklyPlannerSection}
-        </>
-      )}
+      {/* Active Sub-Tab Panel */}
+      <AnimatePresence mode="wait">
+        {subTab === 'sessioni' && (
+          <motion.div
+            key="subtab-sessioni"
+            role="tabpanel"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: CALM_EASE }}
+          >
+            {hasActiveGames ? activeSessionSection : emptyActiveSessionsCard}
+          </motion.div>
+        )}
 
-      {/* Empty backlog notice when no games exist */}
-      {!hasActiveGames && orderedPlan.length === 0 && (
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: CALM_EASE }}
-          className="glass-panel hud-corners p-6 flex flex-col items-center text-center space-y-2"
-        >
-          <div className="w-12 h-12 glass-well flex items-center justify-center theme-accent">
-            <Gamepad2 className="w-6 h-6" />
-          </div>
-          <p className="font-display text-lg font-bold uppercase tracking-wide theme-text">
-            La tua lista è ancora vuota
-          </p>
-          <p className="text-[13px] theme-text-muted max-w-md">
-            Usa il tasto + in basso a destra per aggiungere il primo titolo e sbloccare subito
-            proposte e combo personalizzate.
-          </p>
-        </motion.section>
-      )}
+        {subTab === 'ore' && (
+          <motion.div
+            key="subtab-ore"
+            role="tabpanel"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: CALM_EASE }}
+            className="space-y-6"
+          >
+            {orderedPlan.length === 0 ? (
+              emptyBacklogCard
+            ) : (
+              <>
+                {weeklyPlannerSection}
+                {proposalsSection && (
+                  <>
+                    <div className="py-1" role="separator">
+                      <div className="rgb-led-divider" />
+                    </div>
+                    {proposalsSection}
+                  </>
+                )}
+              </>
+            )}
+          </motion.div>
+        )}
 
-      {/* 3. Altre proposte dal backlog (8+ intelligent horizontal choices) */}
-      {proposalsSection && (
-        <>
-          {(hasActiveGames || weeklyPlannerSection) && (
-            <div className="py-1" role="separator">
-              <div className="rgb-led-divider" />
-            </div>
-          )}
-          {proposalsSection}
-        </>
-      )}
-
-      {/* 4. Optional Combo section at the very bottom with horizontal selector */}
-      {comboSection && (
-        <>
-          {(hasActiveGames || weeklyPlannerSection || proposalsSection) && (
-            <div className="py-1" role="separator">
-              <div className="rgb-led-divider" />
-            </div>
-          )}
-          {comboSection}
-        </>
-      )}
+        {subTab === 'combo' && (
+          <motion.div
+            key="subtab-combo"
+            role="tabpanel"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: CALM_EASE }}
+          >
+            {comboSection ?? emptyComboCard}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

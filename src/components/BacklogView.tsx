@@ -1,17 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { CheckSquare, RotateCcw, Square, Trash2, X } from 'lucide-react';
 import {
-  Check,
-  CheckSquare,
-  Gamepad2,
-  Play,
-  Plus,
-  RotateCcw,
-  Search,
-  Square,
-  Trash2,
-  X,
-} from 'lucide-react';
+  GamingControllerIcon,
+  GamingPlayTriggerIcon,
+  GamingPlusIcon,
+  GamingQuestDoneIcon,
+  GamingRadarSearchIcon,
+} from './GamingIcons';
 import { GameItem, GamePriority } from '../types';
 import {
   computeSessionBreakdown,
@@ -228,7 +224,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
               onClick={onOpenAddSheet}
               className="min-h-[42px] px-4 py-1.5 glass-btn-primary text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-4 h-4 stroke-[2.4]" />
+              <GamingPlusIcon className="w-4 h-4" />
               Aggiungi
             </button>
           </div>
@@ -236,7 +232,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
 
         <div className="flex flex-col items-center gap-2.5">
           <div className="relative w-full">
-            <Search className="w-4 h-4 theme-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <GamingRadarSearchIcon className="w-4 h-4 theme-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
@@ -471,7 +467,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
                           }`}
                         >
                           {isSelected ? (
-                            <Check className="w-4 h-4 stroke-[2.5]" />
+                            <GamingQuestDoneIcon className="w-4 h-4" />
                           ) : (
                             <Square className="w-4 h-4" />
                           )}
@@ -567,7 +563,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
                               className="min-h-[38px] px-3 py-1.5 rgb-active-chip theme-radius-control font-display text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                               title="Apri nella schermata Adesso"
                             >
-                              <Gamepad2 className="w-3.5 h-3.5" />
+                              <GamingControllerIcon className="w-3.5 h-3.5" />
                               <span>In sessione</span>
                             </button>
                             <button
@@ -587,7 +583,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
                             aria-label={`Gioca ${g.title}`}
                             className="min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <GamingPlayTriggerIcon className="w-3.5 h-3.5" />
                             <span>Gioca</span>
                           </button>
                         )

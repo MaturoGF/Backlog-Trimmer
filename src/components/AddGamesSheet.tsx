@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Loader2, Search, X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
+import { GamingQuestDoneIcon, GamingRadarSearchIcon } from './GamingIcons';
 import { DurationMode, GameItem, GamePriority } from '../types';
 import {
   GameLookupItem,
@@ -302,7 +303,7 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
                       {loadingSingle ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <Search className="w-4 h-4" />
+                        <GamingRadarSearchIcon className="w-4 h-4" />
                       )}
                       <span>Cerca</span>
                     </button>
@@ -381,7 +382,7 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
                                   : 'glass-well text-transparent'
                               }`}
                             >
-                              <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                              <GamingQuestDoneIcon className="w-3.5 h-3.5" />
                             </div>
                           </button>
                         );

@@ -1,18 +1,15 @@
 import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { BellOff, Download, Moon, Sun, Upload, X } from 'lucide-react';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import {
-  Bell,
-  BellOff,
-  Check,
-  Download,
-  Moon,
-  Palette,
-  Smartphone,
-  Sparkles,
-  Sun,
-  Upload,
-  X,
-} from 'lucide-react';
+  GamingAlertBellIcon,
+  GamingDeviceIcon,
+  GamingQuestDoneIcon,
+  GamingRankStarIcon,
+  GamingSaveCartIcon,
+  GamingThemeCoreIcon,
+} from './GamingIcons';
 import { BacklogBackupPayload, parseBackupFile } from '../utils/backup';
 import {
   NotificationSettings,
@@ -85,7 +82,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onImportBackup,
   onClose,
 }) => {
+  const { isInstallable, isInstalled, isAndroidBrowser, isIOS, install } = usePWAInstall();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [installFeedback, setInstallFeedback] = useState<string | null>(null);
   const [backupFeedback, setBackupFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -95,6 +94,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     text: string;
   } | null>(null);
   const [isTestingNotif, setIsTestingNotif] = useState(false);
+
+  const handleInstallClick = async () => {
+    setInstallFeedback(null);
+    const accepted = await install();
+    if (accepted) {
+      setInstallFeedback('App aggiunta alla schermata Home.');
+    }
+  };
 
   const handleToggleNotifications = async () => {
     setNotifFeedback(null);
@@ -271,8 +278,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         <span className="font-display text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1">
                           <span>{opt.label}</span>
-                          {opt.id === 'rgb' && <Sparkles className="w-3.5 h-3.5 shrink-0" />}
-                          {opt.id === 'dynamic' && <Smartphone className="w-3.5 h-3.5 shrink-0" />}
+                          {opt.id === 'rgb' && <GamingRankStarIcon className="w-3.5 h-3.5 shrink-0" />}
+                          {opt.id === 'dynamic' && <GamingDeviceIcon className="w-3.5 h-3.5 shrink-0" />}
                         </span>
                         <span
                           className={`text-[11px] leading-snug mt-1 ${
@@ -326,7 +333,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'theme-text-muted hover:theme-text'
                     }`}
                   >
-                    <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                    <GamingDeviceIcon className="w-3.5 h-3.5 shrink-0" />
                     <span>Sistema</span>
                   </button>
                 </div>
@@ -397,13 +404,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             style={{ backgroundColor: swatchBg }}
                           >
                             {active && (
-                              <Check
-                                className="w-3 h-3 stroke-[3]"
+                              <span
+                                className="flex items-center justify-center"
                                 style={{
                                   color:
                                     swatchBg.toLowerCase() === '#ffffff' ? '#09090b' : '#ffffff',
                                 }}
-                              />
+                              >
+                                <GamingQuestDoneIcon className="w-3 h-3" />
+                              </span>
                             )}
                           </span>
                           <span className="text-[10px] font-semibold theme-text-secondary truncate max-w-full">
@@ -425,14 +434,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="w-5 h-5 rounded-full border border-black/20 flex items-center justify-center"
                         style={{
                           backgroundColor: isCustomColor ? settings.accentColor : 'transparent',
+                          color: isCustomColor ? '#ffffff' : 'var(--app-text)',
                         }}
                       >
-                        <Palette
-                          className="w-3.5 h-3.5"
-                          style={{
-                            color: isCustomColor ? '#ffffff' : 'var(--app-text)',
-                          }}
-                        />
+                        <GamingThemeCoreIcon className="w-3.5 h-3.5" />
                       </span>
                       <span className="text-[10px] font-semibold theme-text-secondary">
                         Altro
@@ -472,7 +477,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     {notificationSettings.enabled ? (
                       <>
-                        <Bell className="w-4 h-4" />
+                        <GamingAlertBellIcon className="w-4 h-4" />
                         <span>Attive</span>
                       </>
                     ) : (
@@ -530,9 +535,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
               </div>
 
+              {/* Android App Install Section (hidden when already installed or native) */}
+              {!isInstalled && (isInstallable || isAndroidBrowser || isIOS) && (
+                <div className="pt-4 border-t theme-border space-y-2.5 text-center">
+                  <div className="flex items-center justify-center gap-2">
+                    <GamingDeviceIcon className="w-4 h-4 theme-accent" />
+                    <span className="font-display text-xs font-bold uppercase tracking-wider theme-text-secondary">
+                      App Android
+                    </span>
+                  </div>
+
+                  {isInstallable ? (
+                    <>
+                      <p className="text-xs theme-text-muted leading-relaxed">
+                        Installa Backlog Trimmer su Android per usarla a schermo intero, offline e
+                        con l’icona dedicata nella schermata Home.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleInstallClick()}
+                        className="w-full min-h-[44px] px-4 py-2 glass-btn-primary text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <GamingDeviceIcon className="w-4 h-4" />
+                        <span>Installa app Android</span>
+                      </button>
+                    </>
+                  ) : isAndroidBrowser ? (
+                    <p className="text-xs theme-text-muted leading-relaxed">
+                      Su Android Chrome apri il menu ⋮ in alto a destra e tocca{' '}
+                      <strong className="theme-text">Installa app</strong> (o «Aggiungi a schermata
+                      Home») per avviarla come app standalone.
+                    </p>
+                  ) : (
+                    <p className="text-xs theme-text-muted leading-relaxed">
+                      Tocca Condividi nel browser e scegli{' '}
+                      <strong className="theme-text">Aggiungi alla schermata Home</strong>.
+                    </p>
+                  )}
+
+                  {installFeedback && (
+                    <p role="status" className="text-xs font-semibold rgb-text text-center">
+                      {installFeedback}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Backup & Restore Section */}
               <div className="pt-4 border-t theme-border space-y-2.5 text-center">
                 <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <GamingSaveCartIcon className="w-4 h-4 theme-accent" />
                   <span className="font-display text-xs font-bold uppercase tracking-wider theme-text-secondary">
                     Backup e ripristino
                   </span>
