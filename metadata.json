@@ -1,0 +1,6 @@
+{
+  "name": "Backlog Trimmer",
+  "description": "Organizza il tuo backlog videoludico in base al tempo libero settimanale e scopri in quanti giorni o mesi completerai i tuoi giochi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

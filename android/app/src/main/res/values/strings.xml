@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Backlog Trimmer</string>
+    <string name="title_activity_main">Backlog Trimmer</string>
+    <string name="package_name">com.lunaticbacklog.app</string>
+    <string name="custom_url_scheme">com.lunaticbacklog.app</string>
+</resources>
