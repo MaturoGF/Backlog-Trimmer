@@ -78,7 +78,9 @@ const PRIORITY_WEIGHT: Record<GamePriority, number> = {
 };
 
 export function sortGamesForPlan(games: GameItem[], strategy: SortStrategy): GameItem[] {
-  const active = games.filter((g) => g.status !== 'completed' && getRemainingHours(g) > 0);
+  const active = games.filter(
+    (g) => (g.status === 'backlog' || g.status === 'playing') && getRemainingHours(g) > 0
+  );
 
   if (strategy === 'quick_wins') {
     return [...active].sort((a, b) => {
@@ -278,7 +280,7 @@ function buildDynamicProposals(
     pushProposal(
       bestRatedPick,
       'blue',
-      mc ? `Voto più alto · MC ${mc}` : 'Voto più alto',
+      'Voto più alto',
       mc
         ? `Metacritic ${mc}/100: uno dei titoli più acclamati nel tuo backlog (${formatHoursLabel(bestRatedPick.remainingHours)}).`
         : `Titolo di spicco con priorità ${bestRatedPick.game.priority} (${bestRatedPick.sessionLabel}).`
@@ -707,8 +709,11 @@ export function generateBacklogPlan(
 
   const totalRemainingHours = orderedPlan.reduce((s, i) => s + i.remainingHours, 0);
   const completedCount = games.filter(
-    (g) => g.status === 'completed' || getRemainingHours(g) <= 0
+    (g) =>
+      g.status === 'completed' ||
+      ((g.status === 'backlog' || g.status === 'playing') && getRemainingHours(g) <= 0)
   ).length;
+  const droppedCount = games.filter((g) => g.status === 'dropped').length;
 
   return {
     preferredSessionHours,
@@ -723,6 +728,7 @@ export function generateBacklogPlan(
     summary: {
       activeCount: orderedPlan.length,
       completedCount,
+      droppedCount,
       totalRemainingHours: Math.round(totalRemainingHours * 10) / 10,
     },
   };

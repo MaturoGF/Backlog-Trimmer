@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { AddGamesSheet } from './components/AddGamesSheet';
+import { AddGamesSheet, AddInitialStatus } from './components/AddGamesSheet';
 import { AdessoView } from './components/AdessoView';
 import { BacklogView } from './components/BacklogView';
+import { CollectionView } from './components/CollectionView';
 import { CompletedView } from './components/CompletedView';
 import { CompletionModal } from './components/CompletionModal';
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 import {
+  GamingCollectionIcon,
   GamingControllerIcon,
   GamingDeviceIcon,
   GamingLibraryIcon,
@@ -27,6 +29,7 @@ import {
   getTargetHours,
 } from './utils/scheduler';
 import { enrichGamesWithMetacritic } from './utils/metacriticClient';
+import { enrichGamesWithCovers } from './utils/gameCoverClient';
 import {
   THEME_STORAGE_KEY,
   ThemeSettings,
@@ -47,7 +50,7 @@ import {
   syncScheduledReminder,
 } from './utils/notifications';
 
-type ActiveTab = 'adesso' | 'backlog' | 'completati';
+type ActiveTab = 'adesso' | 'backlog' | 'collezione' | 'completati';
 
 const STORAGE_GAMES_KEY = 'backlogpace_games_v2';
 const STORAGE_PREFS_KEY = 'backlogpace_prefs_v2';
@@ -66,6 +69,10 @@ export default function App() {
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const [activeTab, setActiveTab] = useState<ActiveTab>('adesso');
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addDefaultStatus, setAddDefaultStatus] = useState<AddInitialStatus>('backlog');
+  const [addedSignal, setAddedSignal] = useState<{ status: AddInitialStatus; nonce: number } | null>(
+    null
+  );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [celebratingGameId, setCelebratingGameId] = useState<string | null>(null);
   const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
@@ -87,9 +94,23 @@ export default function App() {
     loadNotificationSettings()
   );
 
-  const [games, setGames] = useState<GameItem[]>(() =>
-    loadFromStorage<GameItem[]>(STORAGE_GAMES_KEY, DEFAULT_GAMES)
-  );
+  const [games, setGames] = useState<GameItem[]>(() => {
+    const stored = loadFromStorage<GameItem[]>(STORAGE_GAMES_KEY, DEFAULT_GAMES);
+    const presetCoverById = new Map(
+      DEFAULT_GAMES.filter((d) => d.coverUrl).map((d) => [d.id, d.coverUrl!])
+    );
+    const presetCoverByTitle = new Map(
+      DEFAULT_GAMES.filter((d) => d.coverUrl).map((d) => [d.title.toLowerCase(), d.coverUrl!])
+    );
+    return stored.map((g) => {
+      if (g.coverUrl) return g;
+      const seed =
+        presetCoverById.get(g.id) ?? presetCoverByTitle.get(g.title.toLowerCase());
+      return seed ? { ...g, coverUrl: seed } : g;
+    });
+  });
+
+  const attemptedCoverIdsRef = useRef<Set<string>>(new Set());
 
   const initialPrefs = useMemo(
     () =>
@@ -226,6 +247,32 @@ export default function App() {
     };
   }, [games]);
 
+  useEffect(() => {
+    const missing = games.filter(
+      (g) => !g.coverUrl && !attemptedCoverIdsRef.current.has(g.id)
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    const batch = missing.slice(0, 12);
+    void enrichGamesWithCovers(batch).then((coverMap) => {
+      if (cancelled) return;
+      for (const item of batch) {
+        attemptedCoverIdsRef.current.add(item.id);
+      }
+      if (Object.keys(coverMap).length === 0) return;
+      setGames((prev) =>
+        prev.map((g) =>
+          !g.coverUrl && coverMap[g.id] ? { ...g, coverUrl: coverMap[g.id] } : g
+        )
+      );
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [games]);
+
   const completedGames = useMemo(
     () => games.filter((g) => g.status === 'completed'),
     [games]
@@ -245,6 +292,10 @@ export default function App() {
     const existing = games.find((g) => g.id === id);
     const becomingCompleted =
       existing && existing.status !== 'completed' && patch.status === 'completed';
+    const becomingDropped =
+      existing && existing.status !== 'dropped' && patch.status === 'dropped';
+    const becomingCollectionOnly =
+      existing && existing.status !== 'collection' && patch.status === 'collection';
 
     setGames((prev) =>
       prev.map((g) => {
@@ -258,6 +309,12 @@ export default function App() {
               : patch.status
                 ? undefined
                 : g.completedAt,
+          droppedAt:
+            patch.status === 'dropped'
+              ? g.droppedAt ?? new Date().toISOString()
+              : patch.status
+                ? undefined
+                : g.droppedAt,
         };
       })
     );
@@ -265,6 +322,11 @@ export default function App() {
     if (becomingCompleted) {
       setAcceptedGameIds((prev) => prev.filter((item) => item !== id));
       setCelebratingGameId(id);
+    } else if (becomingDropped || becomingCollectionOnly) {
+      setAcceptedGameIds((prev) => prev.filter((item) => item !== id));
+      if (focusedSessionId === id) {
+        setFocusedSessionId(null);
+      }
     } else if (acceptedGameIds.includes(id)) {
       setFocusedSessionId(id);
     }
@@ -272,13 +334,38 @@ export default function App() {
 
   const handleBatchUpdateGames = (updates: Record<string, Partial<GameItem>>) => {
     setGames((prev) => prev.map((g) => (updates[g.id] ? { ...g, ...updates[g.id] } : g)));
+    const inactiveIds = new Set(
+      Object.entries(updates)
+        .filter(([, patch]) => patch.status === 'completed' || patch.status === 'dropped')
+        .map(([id]) => id)
+    );
+    if (inactiveIds.size > 0) {
+      setAcceptedGameIds((prev) => prev.filter((item) => !inactiveIds.has(item)));
+      if (focusedSessionId && inactiveIds.has(focusedSessionId)) {
+        setFocusedSessionId(null);
+      }
+    }
   };
 
   const handleAcceptGame = (id: string) => {
     setAcceptedGameIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setFocusedSessionId(id);
     setGames((prev) =>
-      prev.map((g) => (g.id === id && g.status === 'backlog' ? { ...g, status: 'playing' } : g))
+      prev.map((g) => {
+        if (g.id !== id) return g;
+        if (g.status === 'completed' || g.status === 'dropped') {
+          return {
+            ...g,
+            status: 'playing',
+            playedHours: g.status === 'completed' ? 0 : g.playedHours,
+            completedAt: undefined,
+            droppedAt: undefined,
+          };
+        }
+        return g.status === 'backlog' || g.status === 'collection'
+          ? { ...g, status: 'playing' }
+          : g;
+      })
     );
   };
 
@@ -395,11 +482,34 @@ export default function App() {
           playedHours: getTargetHours(g),
           status: 'completed',
           completedAt: new Date().toISOString(),
+          droppedAt: undefined,
         };
       })
     );
     setAcceptedGameIds((prev) => prev.filter((item) => item !== id));
+    if (focusedSessionId === id) {
+      setFocusedSessionId(null);
+    }
     setCelebratingGameId(id);
+  };
+
+  const handleDropGame = (id: string) => {
+    setGames((prev) =>
+      prev.map((g) =>
+        g.id === id
+          ? {
+              ...g,
+              status: 'dropped',
+              droppedAt: new Date().toISOString(),
+              completedAt: undefined,
+            }
+          : g
+      )
+    );
+    setAcceptedGameIds((prev) => prev.filter((item) => item !== id));
+    if (focusedSessionId === id) {
+      setFocusedSessionId(null);
+    }
   };
 
   const handleSaveCompletionRating = (id: string, rating: number) => {
@@ -409,12 +519,42 @@ export default function App() {
 
   const handleReopenGame = (id: string) => {
     setGames((prev) =>
-      prev.map((g) =>
-        g.id === id
-          ? { ...g, status: 'backlog', playedHours: 0, completedAt: undefined }
-          : g
-      )
+      prev.map((g) => {
+        if (g.id !== id) return g;
+        const target = getTargetHours(g);
+        const keepPlayed =
+          (g.status === 'dropped' || g.status === 'collection') &&
+          g.playedHours > 0 &&
+          g.playedHours < target
+            ? g.playedHours
+            : 0;
+        return {
+          ...g,
+          status: 'backlog',
+          playedHours: keepPlayed,
+          completedAt: undefined,
+          droppedAt: undefined,
+        };
+      })
     );
+  };
+
+  const handleMoveToCollection = (id: string) => {
+    setGames((prev) =>
+      prev.map((g) => {
+        if (g.id !== id) return g;
+        return {
+          ...g,
+          status: 'collection',
+          completedAt: undefined,
+          droppedAt: undefined,
+        };
+      })
+    );
+    setAcceptedGameIds((prev) => prev.filter((item) => item !== id));
+    if (focusedSessionId === id) {
+      setFocusedSessionId(null);
+    }
   };
 
   const handleRequestDeleteGame = (id: string) => {
@@ -448,22 +588,33 @@ export default function App() {
   }, [pendingDelete, games]);
 
   const handleAddSingle = (
-    input: Omit<GameItem, 'id' | 'orderIndex' | 'status' | 'playedHours'>
+    input: Omit<GameItem, 'id' | 'orderIndex' | 'status' | 'playedHours'> & {
+      status?: AddInitialStatus;
+    }
   ) => {
-    setGames((prev) => [
-      ...prev,
-      {
+    const nextStatus = input.status ?? 'backlog';
+    const now = new Date().toISOString();
+    setGames((prev) => {
+      const baseGame: GameItem = {
         ...input,
         id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         playedHours: 0,
-        status: 'backlog',
+        status: nextStatus,
         orderIndex: prev.length,
-      },
-    ]);
+        completedAt: nextStatus === 'completed' ? now : undefined,
+        droppedAt: nextStatus === 'dropped' ? now : undefined,
+      };
+      if (nextStatus === 'completed') {
+        baseGame.playedHours = getTargetHours(baseGame);
+      }
+      return [...prev, baseGame];
+    });
+    setAddedSignal({ status: nextStatus, nonce: Date.now() });
   };
 
-  const openAddSheet = () => {
+  const openAddSheet = (defaultStatus: AddInitialStatus = 'backlog') => {
     flushSync(() => {
+      setAddDefaultStatus(defaultStatus);
       setIsAddOpen(true);
     });
     const input = document.getElementById('single-title') as HTMLInputElement | null;
@@ -511,6 +662,7 @@ export default function App() {
   }[] = [
     { id: 'adesso', label: 'Adesso', icon: GamingControllerIcon },
     { id: 'backlog', label: 'Backlog', icon: GamingLibraryIcon },
+    { id: 'collezione', label: 'Collezione', icon: GamingCollectionIcon },
     { id: 'completati', label: 'Completati', icon: GamingTrophyIcon },
   ];
 
@@ -527,11 +679,11 @@ export default function App() {
           aria-hidden="true"
         />
         <div className="h-[2.5px] w-full rgb-led-strip" aria-hidden="true" />
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 grid grid-cols-3 items-center gap-2">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
           {/* Left Zone: Desktop Nav / Mobile Spacer */}
-          <div className="flex items-center">
+          <div className="flex items-center min-w-0">
             <nav
-              className="hidden lg:flex items-center gap-6"
+              className="hidden lg:flex items-center gap-3.5 xl:gap-5"
               aria-label="Navigazione principale"
             >
               {navItems.map((item) => {
@@ -541,7 +693,7 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`relative font-display text-xs font-bold uppercase tracking-widest whitespace-nowrap shrink-0 py-2 transition-colors duration-200 cursor-pointer ${
+                    className={`relative font-display text-xs font-bold uppercase tracking-wider xl:tracking-widest whitespace-nowrap shrink-0 py-2 transition-colors duration-200 cursor-pointer ${
                       active ? 'theme-text' : 'theme-text-muted hover:theme-text'
                     }`}
                   >
@@ -609,6 +761,7 @@ export default function App() {
               >
                 {activeTab === 'adesso' && (
                   <AdessoView
+                    games={games}
                     plan={plan}
                     preferredSessionHours={preferredSessionHours}
                     weeklyBudgetHours={weeklyBudgetHours}
@@ -625,6 +778,10 @@ export default function App() {
                     onLogSession={handleLogSession}
                     onSetPlayedHours={handleSetPlayedHours}
                     onMarkCompleted={handleMarkCompleted}
+                    onUpdateGame={handleUpdateGame}
+                    onDropGame={handleDropGame}
+                    onReopenGame={handleReopenGame}
+                    onDeleteGame={handleRequestDeleteGame}
                   />
                 )}
 
@@ -641,13 +798,39 @@ export default function App() {
                     }}
                     onUpdateGame={handleUpdateGame}
                     onBatchUpdateGames={handleBatchUpdateGames}
+                    onMarkCompleted={handleMarkCompleted}
+                    onReopenGame={handleReopenGame}
                     onDeleteGame={handleRequestDeleteGame}
                     onDeleteGames={handleRequestDeleteGames}
+                    onDropGame={handleDropGame}
+                    onMoveToCollection={handleMoveToCollection}
                     onRestoreDemo={() => {
                       setGames(DEFAULT_GAMES);
                       setAcceptedGameIds([]);
                     }}
-                    onOpenAddSheet={openAddSheet}
+                    onOpenAddSheet={() => openAddSheet('backlog')}
+                  />
+                )}
+
+                {activeTab === 'collezione' && (
+                  <CollectionView
+                    games={games}
+                    acceptedGameIds={acceptedGameIds}
+                    addedSignal={addedSignal}
+                    onStartPlaying={handleAcceptGame}
+                    onStopPlaying={handleRemoveAccepted}
+                    onFocusPlaying={(id) => {
+                      setFocusedSessionId(id);
+                      setActiveTab('adesso');
+                    }}
+                    onUpdateGame={handleUpdateGame}
+                    onMarkCompleted={handleMarkCompleted}
+                    onDropGame={handleDropGame}
+                    onReopenGame={handleReopenGame}
+                    onMoveToBacklog={handleReopenGame}
+                    onMoveToCollection={handleMoveToCollection}
+                    onDeleteGame={handleRequestDeleteGame}
+                    onOpenAddSheet={(status) => openAddSheet(status ?? 'collection')}
                   />
                 )}
 
@@ -657,6 +840,13 @@ export default function App() {
                     onSaveRating={(id, rating) =>
                       setGames((prev) => prev.map((g) => (g.id === id ? { ...g, rating } : g)))
                     }
+                    onUpdateGame={handleUpdateGame}
+                    onStartPlaying={handleAcceptGame}
+                    onFocusPlaying={(id) => {
+                      setFocusedSessionId(id);
+                      setActiveTab('adesso');
+                    }}
+                    onDropGame={handleDropGame}
                     onReopenGame={handleReopenGame}
                     onDeleteGame={handleRequestDeleteGame}
                   />
@@ -714,6 +904,18 @@ export default function App() {
                     {plan.summary.completedCount}
                   </span>
                 </div>
+                <div className="flex items-center justify-between py-1">
+                  <span className="theme-text-muted">Giochi droppati</span>
+                  <span className="font-mono tabular-nums font-semibold theme-text-secondary">
+                    {plan.summary.droppedCount}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <span className="theme-text-muted">Solo in collezione</span>
+                  <span className="font-mono tabular-nums font-semibold theme-text-secondary">
+                    {games.filter((g) => g.status === 'collection').length}
+                  </span>
+                </div>
                 <div className="flex items-center justify-between py-1 border-t theme-border pt-2">
                   <span className="theme-text-muted">Livello giocatore</span>
                   <button
@@ -730,12 +932,12 @@ export default function App() {
         </div>
       </main>
 
-      {/* Fixed Bottom 3-Tab Thumb Bar */}
+      {/* Fixed Bottom 4-Tab Thumb Bar */}
       <nav
         aria-label="Menu inferiore"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 theme-nav backdrop-blur-xl pb-safe"
       >
-        <div className="grid grid-cols-3 items-center h-15 max-w-lg mx-auto">
+        <div className="grid grid-cols-4 items-center h-15 max-w-lg mx-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -744,19 +946,19 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors duration-200 cursor-pointer ${
+                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-1 transition-colors duration-200 cursor-pointer ${
                   active ? 'theme-text' : 'theme-text-muted hover:theme-text'
                 }`}
               >
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 w-12 h-0.5 rgb-led-strip"
+                    className="absolute top-0 w-10 h-0.5 rgb-led-strip"
                   />
                 )}
                 <Icon className={`w-5 h-5 ${active ? 'theme-accent' : ''}`} />
                 <span
-                  className={`font-display text-[11px] font-bold uppercase tracking-wider whitespace-nowrap ${
+                  className={`font-display text-[10px] sm:text-[11px] font-bold uppercase tracking-normal sm:tracking-wider whitespace-nowrap ${
                     active ? 'rgb-text' : ''
                   }`}
                 >
@@ -775,7 +977,7 @@ export default function App() {
           whileTap={{ scale: 0.92 }}
           whileHover={{ scale: 1.05 }}
           transition={{ duration: 0.14 }}
-          onClick={openAddSheet}
+          onClick={() => openAddSheet(activeTab === 'collezione' ? 'collection' : 'backlog')}
           aria-label="Aggiungi gioco"
           title="Aggiungi gioco"
           className={`relative w-14 h-14 rounded-full overflow-hidden cursor-pointer ${
@@ -804,6 +1006,7 @@ export default function App() {
 
       <AddGamesSheet
         isOpen={isAddOpen}
+        defaultStatus={addDefaultStatus}
         onClose={() => setIsAddOpen(false)}
         onAddSingle={handleAddSingle}
       />

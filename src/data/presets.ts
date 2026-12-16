@@ -14,6 +14,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 0,
     metacriticScore: 82,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1055540/library_600x900.jpg',
   },
   {
     id: 'g2',
@@ -28,6 +29,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 1,
     metacriticScore: 87,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/304430/library_600x900.jpg',
   },
   {
     id: 'g3',
@@ -42,6 +44,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 2,
     metacriticScore: 81,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/424840/library_600x900.jpg',
   },
   {
     id: 'g4',
@@ -56,6 +59,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 3,
     metacriticScore: 82,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1332010/library_600x900.jpg',
   },
   {
     id: 'g5',
@@ -70,6 +74,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 4,
     metacriticScore: 88,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1497440/library_600x900.jpg',
   },
   {
     id: 'g6',
@@ -84,6 +89,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 5,
     metacriticScore: 92,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/504230/library_600x900.jpg',
   },
   {
     id: 'g7',
@@ -98,6 +104,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 6,
     metacriticScore: 95,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/620/library_600x900.jpg',
   },
   {
     id: 'g8',
@@ -112,6 +119,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 7,
     metacriticScore: 89,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/883710/library_600x900.jpg',
   },
   {
     id: 'g9',
@@ -126,6 +134,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 8,
     metacriticScore: 90,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1817230/library_600x900.jpg',
   },
   {
     id: 'g10',
@@ -140,6 +149,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 9,
     metacriticScore: 93,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1145360/library_600x900.jpg',
   },
   {
     id: 'g11',
@@ -154,6 +164,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 10,
     metacriticScore: 87,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/367520/library_600x900.jpg',
   },
   {
     id: 'g12',
@@ -168,6 +179,7 @@ export const DEFAULT_GAMES: GameItem[] = [
     status: 'backlog',
     orderIndex: 11,
     metacriticScore: 94,
+    coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg',
   },
 ];
 

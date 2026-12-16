@@ -9,12 +9,20 @@ import {
 } from '../utils/gameCatalogSearch';
 import { searchHowLongToBeat } from '../utils/hltbClient';
 import { fetchMetacriticScore } from '../utils/metacriticClient';
+import { fetchGameCoverUrl } from '../utils/gameCoverClient';
 import { formatHoursShort } from '../utils/scheduler';
+
+export type AddInitialStatus = 'collection' | 'backlog' | 'completed' | 'dropped';
 
 interface AddGamesSheetProps {
   isOpen: boolean;
+  defaultStatus?: AddInitialStatus;
   onClose: () => void;
-  onAddSingle: (game: Omit<GameItem, 'id' | 'orderIndex' | 'status' | 'playedHours'>) => void;
+  onAddSingle: (
+    game: Omit<GameItem, 'id' | 'orderIndex' | 'status' | 'playedHours'> & {
+      status?: AddInitialStatus;
+    }
+  ) => void;
 }
 
 const SOFT_EASE = [0.22, 1, 0.36, 1] as const;
@@ -27,6 +35,7 @@ const QUICK_DURATION_PRESETS = [
 
 export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
   isOpen,
+  defaultStatus = 'backlog',
   onClose,
   onAddSingle,
 }) => {
@@ -34,6 +43,7 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
   const [title, setTitle] = useState('');
   const [durationMode, setDurationMode] = useState<DurationMode>('main');
   const [priority, setPriority] = useState<GamePriority>('media');
+  const [initialStatus, setInitialStatus] = useState<AddInitialStatus>(defaultStatus);
   const [candidates, setCandidates] = useState<GameLookupItem[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState<GameLookupItem | null>(null);
   const [loadingSingle, setLoadingSingle] = useState(false);
@@ -46,8 +56,9 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
 
   useLayoutEffect(() => {
     if (!isOpen) return;
+    setInitialStatus(defaultStatus);
     titleInputRef.current?.focus({ preventScroll: true });
-  }, [isOpen]);
+  }, [isOpen, defaultStatus]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -76,6 +87,7 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
     setTitle('');
     setDurationMode('main');
     setPriority('media');
+    setInitialStatus(defaultStatus);
     setCandidates([]);
     setSelectedCandidate(null);
     setManualFallbackOpen(false);
@@ -134,7 +146,10 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
 
     if (selectedCandidate && selectedCandidate.hasPlaytime) {
       const matchedTitle = selectedCandidate.matchedTitle || cleanTitle;
-      const mcScore = await fetchMetacriticScore(matchedTitle);
+      const [mcScore, coverUrl] = await Promise.all([
+        fetchMetacriticScore(matchedTitle),
+        fetchGameCoverUrl(matchedTitle),
+      ]);
       onAddSingle({
         title: matchedTitle,
         releaseYear: selectedCandidate.releaseYear,
@@ -145,6 +160,8 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
         priority,
         platform: selectedCandidate.platform || 'Console / PC',
         metacriticScore: mcScore ?? undefined,
+        coverUrl: coverUrl ?? undefined,
+        status: initialStatus,
       });
       resetSingleForm();
       onClose();
@@ -161,7 +178,10 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
     const completionistHours = Math.round(Math.max(mainHours + 2, mainHours * 1.85) * 2) / 2;
     const finalTitle = selectedCandidate?.matchedTitle || cleanTitle;
     const platform = selectedCandidate?.platform || 'Console / PC';
-    const mcScore = await fetchMetacriticScore(finalTitle);
+    const [mcScore, coverUrl] = await Promise.all([
+      fetchMetacriticScore(finalTitle),
+      fetchGameCoverUrl(finalTitle),
+    ]);
 
     saveGameToLocalCatalog({
       title: finalTitle,
@@ -182,6 +202,8 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
       priority,
       platform,
       metacriticScore: mcScore ?? undefined,
+      coverUrl: coverUrl ?? undefined,
+      status: initialStatus,
     });
     resetSingleForm();
     onClose();
@@ -224,7 +246,7 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center theme-backdrop backdrop-blur-md"
           role="dialog"
           aria-modal="true"
-          aria-label="Aggiungi gioco al backlog"
+          aria-label="Aggiungi gioco"
           onClick={onClose}
         >
           <motion.div
@@ -500,6 +522,41 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
                   </div>
                 </div>
 
+                {/* Collection State selector */}
+                <div className="space-y-1.5">
+                  <span className="block font-display text-xs font-bold uppercase tracking-wider theme-text-secondary text-center">
+                    Dove vuoi inserirlo?
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { id: 'collection', label: 'Solo collezione' },
+                        { id: 'backlog', label: 'Nel backlog' },
+                        { id: 'completed', label: 'Completato' },
+                        { id: 'dropped', label: 'Droppato' },
+                      ] as const
+                    ).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setInitialStatus(s.id)}
+                        className={`min-h-[44px] px-2.5 py-2 theme-radius-control font-display text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
+                          initialStatus === s.id
+                            ? 'rgb-active-chip'
+                            : 'glass-well theme-text-secondary hover:opacity-90'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                  {initialStatus === 'collection' && (
+                    <p className="text-xs theme-text-muted text-center">
+                      Resta in collezione senza entrare subito nel backlog. Potrai inserirlo quando vuoi.
+                    </p>
+                  )}
+                </div>
+
                 <button
                   type="submit"
                   disabled={
@@ -514,7 +571,13 @@ export const AddGamesSheet: React.FC<AddGamesSheetProps> = ({
                     {loadingSingle
                       ? 'Ricerca su HowLongToBeat...'
                       : canSubmitDirect
-                        ? 'Aggiungi al backlog'
+                        ? initialStatus === 'collection'
+                          ? 'Aggiungi alla collezione'
+                          : initialStatus === 'completed'
+                            ? 'Aggiungi ai completati'
+                            : initialStatus === 'dropped'
+                              ? 'Aggiungi ai droppati'
+                              : 'Aggiungi al backlog'
                         : candidates.length > 1
                           ? 'Seleziona un gioco sopra'
                           : 'Cerca titolo'}

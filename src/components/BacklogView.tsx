@@ -1,14 +1,22 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckSquare, RotateCcw, Square, Trash2, X } from 'lucide-react';
+import { CheckSquare, RotateCcw, SlidersHorizontal, Square, Trash2, X } from 'lucide-react';
 import {
-  GamingControllerIcon,
-  GamingPlayTriggerIcon,
   GamingPlusIcon,
   GamingQuestDoneIcon,
   GamingRadarSearchIcon,
 } from './GamingIcons';
+import { MetacriticSquare } from './MetacriticSquare';
+import { GameCoverArt } from './GameCoverArt';
+import { GameDetailsModal } from './GameDetailsModal';
+import { FilterSortModal } from './FilterSortModal';
 import { GameItem, GamePriority } from '../types';
+import {
+  BacklogStatusFilter,
+  GameListSort,
+  SORT_LABEL_MAP,
+  sortGameList,
+} from '../utils/gameSort';
 import {
   computeSessionBreakdown,
   formatHoursShort,
@@ -25,13 +33,30 @@ interface BacklogViewProps {
   onFocusPlaying: (id: string) => void;
   onUpdateGame: (id: string, patch: Partial<GameItem>) => void;
   onBatchUpdateGames: (updates: Record<string, Partial<GameItem>>) => void;
+  onMarkCompleted: (id: string) => void;
+  onReopenGame: (id: string) => void;
   onDeleteGame: (id: string) => void;
   onDeleteGames?: (ids: string[], onConfirmed?: () => void) => void;
+  onDropGame?: (id: string) => void;
+  onMoveToCollection?: (id: string) => void;
   onRestoreDemo: () => void;
   onOpenAddSheet: () => void;
 }
 
 const CALM_EASE = [0.25, 0.1, 0.25, 1] as const;
+
+const DURATION_MODE_LABEL: Record<GameItem['durationMode'], string> = {
+  main: 'Main',
+  extra: '+Extra',
+  completionist: '100%',
+};
+
+const STATUS_LABEL: Record<BacklogStatusFilter, string> = {
+  active: 'Attivi',
+  playing: 'In corso',
+  completed: 'Finiti',
+  all: 'Tutti',
+};
 
 export const BacklogView: React.FC<BacklogViewProps> = ({
   games,
@@ -42,16 +67,23 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
   onFocusPlaying,
   onUpdateGame,
   onBatchUpdateGames,
+  onMarkCompleted,
+  onReopenGame,
   onDeleteGame,
   onDeleteGames,
+  onDropGame,
+  onMoveToCollection,
   onRestoreDemo,
   onOpenAddSheet,
 }) => {
-  const [filter, setFilter] = useState<'active' | 'playing' | 'completed' | 'all'>('active');
+  const [filter, setFilter] = useState<BacklogStatusFilter>('active');
   const [priorityFilter, setPriorityFilter] = useState<'all' | GamePriority>('all');
+  const [sortBy, setSortBy] = useState<GameListSort>('default');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
 
   const longPressTimerRef = useRef<number | null>(null);
   const pressStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -59,12 +91,18 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
 
   const acceptedSet = useMemo(() => new Set(acceptedGameIds), [acceptedGameIds]);
 
+  const backlogGames = useMemo(
+    () => games.filter((g) => g.status !== 'collection'),
+    [games]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return games.filter((g) => {
-      const isDone = g.status === 'completed' || getRemainingHours(g) <= 0;
-      const isPlayingNow = !isDone && (acceptedSet.has(g.id) || g.status === 'playing');
-      if (filter === 'active' && isDone) return false;
+    const list = backlogGames.filter((g) => {
+      const isDropped = g.status === 'dropped';
+      const isDone = g.status === 'completed' || (!isDropped && getRemainingHours(g) <= 0);
+      const isPlayingNow = !isDone && !isDropped && (acceptedSet.has(g.id) || g.status === 'playing');
+      if (filter === 'active' && (isDone || isDropped)) return false;
       if (filter === 'playing' && !isPlayingNow) return false;
       if (filter === 'completed' && !isDone) return false;
       if (priorityFilter !== 'all' && g.priority !== priorityFilter) return false;
@@ -73,19 +111,38 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
       }
       return true;
     });
-  }, [games, filter, priorityFilter, search, acceptedSet]);
+    return sortGameList(list, sortBy);
+  }, [backlogGames, filter, priorityFilter, sortBy, search, acceptedSet]);
 
-  const activeCount = games.filter((g) => g.status !== 'completed' && getRemainingHours(g) > 0).length;
-  const playingCount = games.filter(
+  const activeFiltersCount =
+    (filter !== 'active' ? 1 : 0) +
+    (priorityFilter !== 'all' ? 1 : 0) +
+    (sortBy !== 'default' ? 1 : 0);
+
+  const resetFilters = () => {
+    setFilter('active');
+    setPriorityFilter('all');
+    setSortBy('default');
+  };
+
+  const selectedGame = useMemo(
+    () => (selectedGameId ? games.find((g) => g.id === selectedGameId) ?? null : null),
+    [games, selectedGameId]
+  );
+
+  const activeCount = backlogGames.filter(
+    (g) => g.status !== 'completed' && g.status !== 'dropped' && getRemainingHours(g) > 0
+  ).length;
+  const playingCount = backlogGames.filter(
     (g) =>
       g.status !== 'completed' &&
+      g.status !== 'dropped' &&
       getRemainingHours(g) > 0 &&
       (acceptedSet.has(g.id) || g.status === 'playing')
   ).length;
-  const completedCount = games.length - activeCount;
-
-  const cyclePriority = (p: GamePriority): GamePriority =>
-    p === 'alta' ? 'media' : p === 'media' ? 'bassa' : 'alta';
+  const completedCount = backlogGames.filter(
+    (g) => g.status === 'completed' || (g.status !== 'dropped' && getRemainingHours(g) <= 0)
+  ).length;
 
   const toggleSelectMode = () => {
     setIsSelecting((prev) => {
@@ -111,6 +168,25 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
         status: 'completed',
         playedHours: getTargetHours(game),
         completedAt: game.completedAt ?? now,
+        droppedAt: undefined,
+      };
+    }
+    onBatchUpdateGames(patchMap);
+    setSelectedIds([]);
+    setIsSelecting(false);
+  };
+
+  const handleDropSelected = () => {
+    if (selectedIds.length === 0) return;
+    const now = new Date().toISOString();
+    const patchMap: Record<string, Partial<GameItem>> = {};
+    for (const id of selectedIds) {
+      const game = games.find((g) => g.id === id);
+      if (!game) continue;
+      patchMap[id] = {
+        status: 'dropped',
+        droppedAt: game.droppedAt ?? now,
+        completedAt: undefined,
       };
     }
     onBatchUpdateGames(patchMap);
@@ -173,9 +249,12 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
       justLongPressedIdRef.current = null;
       return;
     }
-    if (!isSelecting) return;
     if ((e.target as HTMLElement).closest('button, input, a')) return;
-    toggleGameSelection(gameId);
+    if (isSelecting) {
+      toggleGameSelection(gameId);
+      return;
+    }
+    setSelectedGameId(gameId);
   };
 
   return (
@@ -186,6 +265,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
         transition={{ duration: 0.25, ease: CALM_EASE }}
         className="glass-panel hud-corners p-4 sm:p-6 space-y-4"
       >
+        {/* Section 1: Header & Primary Actions */}
         <div className="flex flex-col items-center text-center gap-3">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-bold uppercase tracking-wide theme-text text-center">
@@ -196,7 +276,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {games.length > 0 && (
+            {backlogGames.length > 0 && (
               <button
                 type="button"
                 onClick={toggleSelectMode}
@@ -230,79 +310,78 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-2.5">
-          <div className="relative w-full">
-            <GamingRadarSearchIcon className="w-4 h-4 theme-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cerca titolo..."
-              className="w-full min-h-[44px] pl-10 pr-3 py-2 theme-input text-sm font-medium"
-            />
+        {/* Section 2: Search Bar + Compact Filter Icon Trigger */}
+        <div className="border-t theme-border pt-4 space-y-2.5">
+          <div className="flex items-center gap-2 w-full">
+            <div className="relative flex-1 min-w-0">
+              <GamingRadarSearchIcon className="w-4 h-4 theme-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cerca titolo..."
+                className="w-full min-h-[44px] pl-10 pr-3 py-2 theme-input text-sm font-medium"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFilterOpen(true)}
+              aria-label="Apri filtri e ordinamento"
+              aria-expanded={isFilterOpen}
+              className={`min-h-[44px] min-w-[44px] px-3 py-2 theme-radius-control font-display text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer whitespace-nowrap ${
+                activeFiltersCount > 0
+                  ? 'rgb-active-chip'
+                  : 'glass-btn-soft theme-text-secondary hover:theme-text'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Filtri</span>
+              {activeFiltersCount > 0 && (
+                <span className="font-mono text-[11px] font-bold tabular-nums">
+                  {activeFiltersCount}
+                </span>
+              )}
+            </button>
           </div>
 
-          <div className="inline-flex flex-wrap items-center justify-center p-1 glass-well max-w-full gap-0.5">
-            {[
-              { id: 'active' as const, label: `Attivi (${activeCount})` },
-              { id: 'playing' as const, label: `In corso (${playingCount})` },
-              { id: 'completed' as const, label: `Finiti (${completedCount})` },
-              { id: 'all' as const, label: 'Tutti' },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setFilter(t.id)}
-                className={`min-h-[36px] px-2.5 py-1.5 theme-radius-small font-display text-xs font-bold uppercase tracking-wide transition-colors whitespace-nowrap cursor-pointer ${
-                  filter === t.id
-                    ? 'rgb-active-chip'
-                    : 'theme-text-muted hover:theme-text'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Priority Filter Bar */}
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <span className="font-display text-xs font-bold uppercase tracking-wider theme-text-muted">
-            Priorità:
-          </span>
-          <div
-            className="inline-flex flex-wrap items-center justify-center p-1 glass-well gap-0.5"
-            role="group"
-            aria-label="Filtra per priorità"
-          >
-            {(
-              [
-                { id: 'all', label: 'Tutte' },
-                { id: 'alta', label: 'Alta' },
-                { id: 'media', label: 'Media' },
-                { id: 'bassa', label: 'Bassa' },
-              ] as const
-            ).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPriorityFilter(p.id)}
-                className={`min-h-[36px] px-3 py-1 theme-radius-small font-display text-xs font-bold uppercase tracking-wide transition-colors whitespace-nowrap cursor-pointer ${
-                  priorityFilter === p.id
-                    ? 'rgb-active-chip'
-                    : 'theme-text-muted hover:theme-text'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
+          {/* Unboxed Active Filters Summary */}
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs theme-text-muted">
+            <span className="font-semibold theme-text-secondary">{STATUS_LABEL[filter]}</span>
+            {priorityFilter !== 'all' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Priorità {priorityFilter}</span>
+              </>
+            )}
+            {sortBy !== 'default' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{SORT_LABEL_MAP[sortBy]}</span>
+              </>
+            )}
+            {activeFiltersCount > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="font-semibold rgb-text hover:underline underline-offset-2 cursor-pointer"
+                >
+                  Ripristina
+                </button>
+              </>
+            )}
           </div>
         </div>
 
+        {/* Section 4: Tap/Hold Hint / Batch Toolbar */}
         {!isSelecting && filtered.length > 0 && (
-          <p className="text-xs theme-text-muted text-center">
-            Tieni premuto su un gioco per selezionare più elementi.
-          </p>
+          <div className="border-t theme-border pt-3">
+            <p className="text-xs theme-text-muted text-center">
+              Tocca un gioco per durata, azioni e stato · Tieni premuto per selezione multipla.
+            </p>
+          </div>
         )}
 
         <AnimatePresence>
@@ -312,60 +391,70 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: CALM_EASE }}
-              className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5 p-3 glass-well text-center"
+              className="border-t theme-border pt-3.5"
             >
-              <div className="flex items-center justify-center gap-2.5">
-                <span className="font-display text-xs font-bold uppercase tracking-wider rgb-text">
-                  {selectedIds.length} selezionati
-                </span>
-                {filtered.length > 0 && (
+              <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5 p-3 glass-well text-center">
+                <div className="flex items-center justify-center gap-2.5">
+                  <span className="font-display text-xs font-bold uppercase tracking-wider rgb-text">
+                    {selectedIds.length} selezionati
+                  </span>
+                  {filtered.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const visibleIds = filtered.map((g) => g.id);
+                        const allSelected = visibleIds.every((id) => selectedIds.includes(id));
+                        setSelectedIds(allSelected ? [] : visibleIds);
+                      }}
+                      className="text-xs font-semibold theme-text-secondary hover:theme-text underline underline-offset-2 cursor-pointer"
+                    >
+                      {filtered.every((g) => selectedIds.includes(g.id))
+                        ? 'Deseleziona tutti'
+                        : 'Seleziona tutti'}
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const visibleIds = filtered.map((g) => g.id);
-                      const allSelected = visibleIds.every((id) => selectedIds.includes(id));
-                      setSelectedIds(allSelected ? [] : visibleIds);
-                    }}
-                    className="text-xs font-semibold theme-text-secondary hover:theme-text underline underline-offset-2 cursor-pointer"
+                    disabled={selectedIds.length === 0}
+                    onClick={handleCompleteSelected}
+                    className="min-h-[36px] px-3 py-1 glass-btn-primary text-xs font-bold uppercase tracking-wider disabled:opacity-35 cursor-pointer"
                   >
-                    {filtered.every((g) => selectedIds.includes(g.id))
-                      ? 'Deseleziona tutti'
-                      : 'Seleziona tutti'}
+                    Completa
                   </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  disabled={selectedIds.length === 0}
-                  onClick={handleCompleteSelected}
-                  className="min-h-[36px] px-3 py-1 glass-btn-primary text-xs font-bold uppercase tracking-wider disabled:opacity-35 cursor-pointer"
-                >
-                  Completa
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedIds.length === 0}
-                  onClick={handleDeleteSelected}
-                  className="min-h-[36px] px-3 py-1 glass-btn-soft font-display text-xs font-bold uppercase tracking-wider hover:text-rose-500 disabled:opacity-35 cursor-pointer"
-                >
-                  Elimina
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleSelectMode}
-                  className="min-h-[36px] px-3 py-1 glass-btn-soft text-xs font-bold uppercase tracking-wider cursor-pointer"
-                >
-                  Chiudi
-                </button>
+                  <button
+                    type="button"
+                    disabled={selectedIds.length === 0}
+                    onClick={handleDropSelected}
+                    className="min-h-[36px] px-3 py-1 glass-btn-soft font-display text-xs font-bold uppercase tracking-wider hover:text-rose-400 disabled:opacity-35 cursor-pointer"
+                  >
+                    Droppa
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedIds.length === 0}
+                    onClick={handleDeleteSelected}
+                    className="min-h-[36px] px-3 py-1 glass-btn-soft font-display text-xs font-bold uppercase tracking-wider hover:text-rose-500 disabled:opacity-35 cursor-pointer"
+                  >
+                    Elimina
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleSelectMode}
+                    className="min-h-[36px] px-3 py-1 glass-btn-soft text-xs font-bold uppercase tracking-wider cursor-pointer"
+                  >
+                    Chiudi
+                  </button>
+                </div>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </motion.section>
 
-      {games.length === 0 ? (
+      {backlogGames.length === 0 ? (
         <motion.section
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -376,7 +465,9 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
             Backlog vuoto
           </p>
           <p className="text-sm theme-text-muted max-w-md mx-auto">
-            Aggiungi un gioco per iniziare a organizzare la tua libreria.
+            {games.length > 0
+              ? 'Aggiungi un titolo al backlog o sposta un gioco dalla tua Collezione.'
+              : 'Aggiungi un gioco per iniziare a organizzare la tua libreria.'}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
             <button
@@ -386,14 +477,16 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
             >
               Aggiungi gioco
             </button>
-            <button
-              type="button"
-              onClick={onRestoreDemo}
-              className="min-h-[46px] px-4 py-2 glass-btn-soft text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Carica 10 giochi esempio
-            </button>
+            {games.length === 0 && (
+              <button
+                type="button"
+                onClick={onRestoreDemo}
+                className="min-h-[46px] px-4 py-2 glass-btn-soft text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Carica 10 giochi esempio
+              </button>
+            )}
           </div>
         </motion.section>
       ) : filtered.length === 0 ? (
@@ -406,26 +499,22 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
           Nessun gioco trovato.
         </motion.section>
       ) : (
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, delay: 0.04, ease: CALM_EASE }}
-          className="glass-panel theme-divide overflow-hidden"
-        >
+        <section className="space-y-3" aria-label="Lista giochi nel backlog">
           {filtered.map((g, idx) => {
-            const isDone = g.status === 'completed' || getRemainingHours(g) <= 0;
-            const isInSession = !isDone && (acceptedSet.has(g.id) || g.status === 'playing');
+            const isDropped = g.status === 'dropped';
+            const isDone = g.status === 'completed' || (!isDropped && getRemainingHours(g) <= 0);
+            const isInSession = !isDone && !isDropped && (acceptedSet.has(g.id) || g.status === 'playing');
             const targetH = getTargetHours(g);
             const rem = getRemainingHours(g);
             const bd = computeSessionBreakdown(rem, preferredSessionHours);
             const isSelected = selectedIds.includes(g.id);
 
             return (
-              <motion.div
+              <motion.article
                 key={g.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.18), ease: CALM_EASE }}
+                transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.16), ease: CALM_EASE }}
                 onPointerDown={(e) => handleRowPointerDown(e, g.id)}
                 onPointerMove={handleRowPointerMove}
                 onPointerUp={clearLongPress}
@@ -435,70 +524,96 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
                 onContextMenu={(e) => {
                   if (!isSelecting) e.preventDefault();
                 }}
-                className={`relative p-4 sm:px-6 space-y-3 text-center transition-colors duration-150 select-none ${
-                  isSelecting ? 'cursor-pointer' : ''
+                className={`relative p-3.5 sm:p-4 transition-colors duration-150 select-none cursor-pointer ${
+                  isInSession
+                    ? 'glass-panel-strong'
+                    : 'glass-panel border theme-border'
                 } ${
-                  isSelecting && isSelected ? 'theme-row-selected' : 'theme-row-hover'
+                  isSelecting && isSelected
+                    ? 'theme-row-selected ring-1 ring-[var(--app-accent)]'
+                    : 'theme-row-hover'
                 }`}
               >
                 {!isSelecting && (
                   <button
                     type="button"
-                    onClick={() => onDeleteGame(g.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteGame(g.id);
+                    }}
                     aria-label={`Elimina ${g.title}`}
-                    className="absolute top-3.5 right-3.5 min-h-[38px] min-w-[38px] flex items-center justify-center theme-icon-btn hover:text-rose-500 cursor-pointer"
+                    className="absolute top-3 right-3 min-h-[38px] min-w-[38px] flex items-center justify-center theme-icon-btn hover:text-rose-500 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 )}
 
-                <div className="flex flex-col items-center justify-center">
-                  <div className={`w-full min-w-0 ${!isSelecting ? 'px-10' : ''}`}>
-                    <div className="flex items-center justify-center gap-2.5">
-                      {isSelecting && (
-                        <button
-                          type="button"
-                          onClick={() => toggleGameSelection(g.id)}
-                          aria-label={isSelected ? `Deseleziona ${g.title}` : `Seleziona ${g.title}`}
-                          className={`min-h-[34px] min-w-[34px] w-8 h-8 theme-radius-small flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'rgb-active-chip'
-                              : 'glass-well theme-text-muted'
-                          }`}
-                        >
-                          {isSelected ? (
-                            <GamingQuestDoneIcon className="w-4 h-4" />
-                          ) : (
-                            <Square className="w-4 h-4" />
-                          )}
-                        </button>
+                {/* Sleek Card Body: Side Cover Thumbnail + Adapted Game Details */}
+                <div className="flex items-center gap-3.5 sm:gap-4 text-left">
+                  {isSelecting && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleGameSelection(g.id);
+                      }}
+                      aria-label={isSelected ? `Deseleziona ${g.title}` : `Seleziona ${g.title}`}
+                      className={`min-h-[38px] min-w-[38px] w-9 h-9 theme-radius-small flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'rgb-active-chip'
+                          : 'glass-well theme-text-muted'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <GamingQuestDoneIcon className="w-4 h-4" />
+                      ) : (
+                        <Square className="w-4 h-4" />
                       )}
-                      <h3
-                        className={`font-display text-base sm:text-lg font-bold uppercase tracking-wide truncate text-center ${
-                          isDone ? 'line-through theme-text-muted' : 'theme-text'
-                        }`}
-                      >
-                        {g.title}
-                      </h3>
-                    </div>
+                    </button>
+                  )}
 
-                    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[13px] theme-text-muted mt-1">
-                      <button
-                        type="button"
-                        onClick={() => onUpdateGame(g.id, { priority: cyclePriority(g.priority) })}
-                        className="font-semibold theme-text-secondary underline decoration-dotted underline-offset-2 hover:theme-accent cursor-pointer"
-                      >
+                  {/* Cover Artwork beside Title & Metadata */}
+                  <GameCoverArt
+                    game={g}
+                    variant={isDone ? 'completed' : isDropped ? 'dropped' : 'default'}
+                    className={`w-14 sm:w-16 shadow-md ${
+                      isDone ? 'opacity-65 grayscale-[35%]' : ''
+                    }`}
+                  />
+
+                  {/* Adapted Title + Platform + Duration Mode/Time/MC Info */}
+                  <div className={`flex-1 min-w-0 space-y-1 ${!isSelecting ? 'pr-9' : ''}`}>
+                    {isInSession && (
+                      <p className="font-display text-[10px] font-bold uppercase tracking-widest rgb-text">
+                        In corso
+                      </p>
+                    )}
+
+                    <h3
+                      className={`font-display text-base sm:text-lg font-bold uppercase tracking-wide leading-snug line-clamp-2 ${
+                        isDone ? 'line-through theme-text-muted' : 'theme-text'
+                      }`}
+                    >
+                      {g.title}
+                    </h3>
+
+                    <p className="text-xs font-medium theme-text-muted truncate">
+                      {g.platform || 'Console / PC'}
+                      {g.releaseYear ? ` · ${g.releaseYear}` : ''}
+                      {` · ${DURATION_MODE_LABEL[g.durationMode]} ${formatHoursShort(targetH)}`}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] theme-text-muted">
+                      <span className="font-semibold theme-text-secondary">
                         Priorità {g.priority}
-                      </button>
+                      </span>
                       {typeof g.metacriticScore === 'number' && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-xs font-bold theme-text-secondary">
-                            MC {g.metacriticScore}
-                          </span>
+                          <MetacriticSquare score={g.metacriticScore} size="sm" />
                         </>
                       )}
-                      {!isDone && (
+                      {!isDone && !isDropped && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-semibold rgb-text">
@@ -510,103 +625,66 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
                           </span>
                         </>
                       )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bottom Bar: Duration Mode Toggle + Gioca / In sessione action */}
-                <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5">
-                  <div className="inline-flex flex-wrap items-center justify-center p-0.5 glass-well gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateGame(g.id, { durationMode: 'main' })}
-                      className={`min-h-[32px] px-2.5 py-1 theme-radius-small font-display text-[11px] font-bold uppercase tracking-wide transition-colors whitespace-nowrap cursor-pointer ${
-                        g.durationMode === 'main'
-                          ? 'rgb-active-chip'
-                          : 'theme-text-muted hover:theme-text'
-                      }`}
-                    >
-                      Main {formatHoursShort(g.mainHours)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateGame(g.id, { durationMode: 'extra' })}
-                      className={`min-h-[32px] px-2.5 py-1 theme-radius-small font-display text-[11px] font-bold uppercase tracking-wide transition-colors whitespace-nowrap cursor-pointer ${
-                        g.durationMode === 'extra'
-                          ? 'rgb-active-chip'
-                          : 'theme-text-muted hover:theme-text'
-                      }`}
-                    >
-                      +Extra {formatHoursShort(g.extraHours)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateGame(g.id, { durationMode: 'completionist' })}
-                      className={`min-h-[32px] px-2.5 py-1 theme-radius-small font-display text-[11px] font-bold uppercase tracking-wide transition-colors whitespace-nowrap cursor-pointer ${
-                        g.durationMode === 'completionist'
-                          ? 'rgb-active-chip'
-                          : 'theme-text-muted hover:theme-text'
-                      }`}
-                    >
-                      100% {formatHoursShort(g.completionistHours ?? g.extraHours)}
-                    </button>
-                  </div>
-
-                  {!isSelecting && (
-                    <div className="flex items-center justify-center gap-1.5 shrink-0">
-                      {!isDone ? (
-                        isInSession ? (
-                          <div className="inline-flex items-center justify-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => onFocusPlaying(g.id)}
-                              className="min-h-[38px] px-3 py-1.5 rgb-active-chip theme-radius-control font-display text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                              title="Apri nella schermata Adesso"
-                            >
-                              <GamingControllerIcon className="w-3.5 h-3.5" />
-                              <span>In sessione</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onStopPlaying(g.id)}
-                              aria-label={`Togli ${g.title} da in sessione`}
-                              title="Togli da in sessione"
-                              className="min-h-[38px] min-w-[36px] flex items-center justify-center glass-btn-soft cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onStartPlaying(g.id)}
-                            aria-label={`Gioca ${g.title}`}
-                            className="min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <GamingPlayTriggerIcon className="w-3.5 h-3.5" />
-                            <span>Gioca</span>
-                          </button>
-                        )
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateGame(g.id, { status: 'backlog', playedHours: 0 })
-                          }
-                          className="min-h-[38px] px-3 py-1.5 glass-btn-soft font-display text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Riapri</span>
-                        </button>
+                      {isDone && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold theme-text-secondary">Completato</span>
+                        </>
+                      )}
+                      {isDropped && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-rose-400">Droppato</span>
+                        </>
                       )}
                     </div>
-                  )}
+                  </div>
                 </div>
-              </motion.div>
+              </motion.article>
             );
           })}
-        </motion.section>
+        </section>
       )}
+
+      {/* Filter & Sort Sheet */}
+      <FilterSortModal
+        isOpen={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        statusFilter={filter}
+        onChangeStatusFilter={setFilter}
+        statusCounts={{
+          active: activeCount,
+          playing: playingCount,
+          completed: completedCount,
+          all: backlogGames.length,
+        }}
+        priorityFilter={priorityFilter}
+        onChangePriorityFilter={setPriorityFilter}
+        sortBy={sortBy}
+        onChangeSortBy={setSortBy}
+        hasActiveFilters={activeFiltersCount > 0}
+        onReset={resetFilters}
+        resultCount={filtered.length}
+      />
+
+      {/* Unified Tap-to-Open Game Details, Duration & Actions Modal */}
+      <GameDetailsModal
+        game={selectedGame}
+        isInSession={Boolean(
+          selectedGame &&
+            (acceptedSet.has(selectedGame.id) || selectedGame.status === 'playing')
+        )}
+        onClose={() => setSelectedGameId(null)}
+        onUpdateGame={onUpdateGame}
+        onStartPlaying={onStartPlaying}
+        onStopPlaying={onStopPlaying}
+        onFocusPlaying={onFocusPlaying}
+        onMarkCompleted={onMarkCompleted}
+        onDropGame={onDropGame}
+        onReopenGame={onReopenGame}
+        onMoveToCollection={onMoveToCollection}
+        onDeleteGame={onDeleteGame}
+      />
     </div>
   );
 };

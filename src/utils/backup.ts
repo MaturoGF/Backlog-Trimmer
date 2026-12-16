@@ -34,7 +34,7 @@ export interface BacklogBackupPayload {
 }
 
 const VALID_PRIORITIES: GamePriority[] = ['alta', 'media', 'bassa'];
-const VALID_STATUSES: GameStatus[] = ['backlog', 'playing', 'completed'];
+const VALID_STATUSES: GameStatus[] = ['backlog', 'playing', 'completed', 'dropped', 'collection'];
 const VALID_DURATIONS: DurationMode[] = ['main', 'extra', 'completionist'];
 const VALID_STRATEGIES: SortStrategy[] = ['quick_wins', 'balanced', 'priority'];
 
@@ -163,8 +163,13 @@ export function parseBackupFile(rawText: string): BacklogBackupPayload {
         typeof g.metacriticScore === 'number' && g.metacriticScore >= 1 && g.metacriticScore <= 100
           ? Math.round(g.metacriticScore)
           : undefined,
+      coverUrl:
+        typeof g.coverUrl === 'string' && /^https?:\/\//i.test(g.coverUrl.trim())
+          ? g.coverUrl.trim()
+          : undefined,
       notes: typeof g.notes === 'string' ? g.notes : undefined,
       completedAt: typeof g.completedAt === 'string' ? g.completedAt : undefined,
+      droppedAt: typeof g.droppedAt === 'string' ? g.droppedAt : undefined,
     };
   });
 

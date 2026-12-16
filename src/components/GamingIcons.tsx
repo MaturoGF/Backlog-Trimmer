@@ -290,3 +290,50 @@ export const GamingSaveCartIcon: React.FC<GamingIconProps> = ({ className = 'w-4
     <path d="M7.5 13H16.5V20.5H7.5V13Z" stroke="currentColor" strokeWidth="1.7" />
   </svg>
 );
+
+/** Chamfered 2x2 Game Case Shelf / Collection Grid icon (Collezione) */
+export const GamingCollectionIcon: React.FC<GamingIconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M4 3.5H10.5V10.5H4V3.5Z"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M13.5 3.5H20V10.5H13.5V3.5Z"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M4 13.5H10.5V20.5H4V13.5Z"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M13.5 13.5H20V18.5L18 20.5H13.5V13.5Z"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinejoin="round"
+    />
+    <circle cx="7.25" cy="7" r="1" fill="currentColor" />
+    <path d="M15.5 7H18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" />
+  </svg>
+);
+
+/** Angular Eject / Dropped Cartridge HUD icon (Droppati) */
+export const GamingDropIcon: React.FC<GamingIconProps> = ({ className = 'w-4 h-4' }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M12 16L6 9.5H18L12 16Z"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinejoin="round"
+    />
+    <path d="M5.5 19.5H18.5" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+    <path d="M12 4.5V9.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
+  </svg>
+);
+

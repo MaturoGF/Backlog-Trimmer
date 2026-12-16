@@ -10,11 +10,15 @@ import {
   GamingQuestTimerIcon,
   GamingRankStarIcon,
 } from './GamingIcons';
+import { MetacriticSquare } from './MetacriticSquare';
+import { GameCoverArt } from './GameCoverArt';
+import { GameDetailsModal } from './GameDetailsModal';
 import { SESSION_LENGTH_PRESETS, WEEKLY_HOURS_PRESETS } from '../data/presets';
-import { BacklogPlan, ComboRecommendation, DynamicProposal, PlannedGameResult } from '../types';
+import { BacklogPlan, ComboRecommendation, DynamicProposal, GameItem, PlannedGameResult } from '../types';
 import { formatHoursLabel, formatHoursShort } from '../utils/scheduler';
 
 interface AdessoViewProps {
+  games: GameItem[];
   plan: BacklogPlan;
   preferredSessionHours: number;
   weeklyBudgetHours: number;
@@ -29,6 +33,10 @@ interface AdessoViewProps {
   onLogSession: (gameId: string, hoursDelta: number) => void;
   onSetPlayedHours: (gameId: string, totalPlayedHours: number) => void;
   onMarkCompleted: (gameId: string) => void;
+  onUpdateGame: (gameId: string, patch: Partial<GameItem>) => void;
+  onDropGame: (gameId: string) => void;
+  onReopenGame: (gameId: string) => void;
+  onDeleteGame: (gameId: string) => void;
 }
 
 const CUSTOM_HOUR_CHIPS = [0.5, 1, 1.5, 2, 3];
@@ -83,6 +91,7 @@ const SessionProgressGauge: React.FC<{ progressPct: number }> = ({ progressPct }
 type AdessoSubTab = 'sessioni' | 'ore' | 'combo';
 
 export const AdessoView: React.FC<AdessoViewProps> = ({
+  games,
   plan,
   preferredSessionHours,
   weeklyBudgetHours,
@@ -96,6 +105,10 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
   onLogSession,
   onSetPlayedHours,
   onMarkCompleted,
+  onUpdateGame,
+  onDropGame,
+  onReopenGame,
+  onDeleteGame,
 }) => {
   const { acceptedGames, proposals, combos, orderedPlan, weeklyRecommendation } = plan;
 
@@ -107,6 +120,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
   const [activeProposalIdx, setActiveProposalIdx] = useState(0);
   const [activeComboIdx, setActiveComboIdx] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
 
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const comboCarouselRef = useRef<HTMLDivElement | null>(null);
@@ -377,49 +391,85 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
           <X className="w-4 h-4" />
         </button>
 
-        <div className="p-4 sm:p-5 space-y-2.5 text-center">
-          <SessionProgressGauge progressPct={progressPct} />
+        <div className="p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-3.5 sm:gap-4 text-left pr-9">
+            <button
+              type="button"
+              onClick={() => setSelectedGameId(item.game.id)}
+              aria-label={`Dettagli di ${item.game.title}`}
+              className="shrink-0 cursor-pointer rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+            >
+              <GameCoverArt
+                game={item.game}
+                className="w-16 sm:w-20 shadow-lg hover:scale-[1.03] transition-transform"
+              />
+            </button>
 
-          <div className="space-y-0.5 px-7">
-            <div className="flex items-center justify-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-widest">
-              <span className="rgb-text">In sessione ora</span>
-              {isMulti && (
-                <>
-                  <span className="theme-text-muted" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="font-mono tabular-nums theme-text-secondary">
-                    {idx + 1} / {acceptedGames.length}
-                  </span>
-                </>
-              )}
+            <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-display font-bold uppercase tracking-widest">
+                <span className="rgb-text">In sessione ora</span>
+                {isMulti && (
+                  <>
+                    <span className="theme-text-muted" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="font-mono tabular-nums theme-text-secondary">
+                      {idx + 1} / {acceptedGames.length}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide theme-text leading-snug line-clamp-2">
+                {item.game.title}
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono tabular-nums theme-text-secondary">
+                <span>
+                  {item.game.playedHours > 0
+                    ? `${formatHoursShort(item.game.playedHours)} / ${formatHoursShort(
+                        item.targetHours
+                      )} · `
+                    : ''}
+                  {formatHoursLabel(item.remainingHours)} rimaste
+                </span>
+                <span className="theme-text-muted" aria-hidden="true">
+                  ·
+                </span>
+                <span>
+                  {item.sessionsCount} {item.sessionsCount === 1 ? 'sessione' : 'sessioni'}
+                </span>
+                {typeof item.game.metacriticScore === 'number' && (
+                  <>
+                    <span className="theme-text-muted" aria-hidden="true">
+                      ·
+                    </span>
+                    <MetacriticSquare score={item.game.metacriticScore} size="xs" />
+                  </>
+                )}
+              </div>
             </div>
 
-            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide theme-text text-balance leading-tight">
-              {item.game.title}
-            </h2>
-
-            <p className="text-xs font-mono tabular-nums theme-text-secondary pt-0.5">
-              {item.game.playedHours > 0
-                ? `${formatHoursShort(item.game.playedHours)} / ${formatHoursShort(
-                    item.targetHours
-                  )} · `
-                : ''}
-              {formatHoursLabel(item.remainingHours)} rimaste · {item.sessionsCount}{' '}
-              {item.sessionsCount === 1 ? 'sessione' : 'sessioni'}
-            </p>
+            <div className="hidden sm:block shrink-0">
+              <SessionProgressGauge progressPct={progressPct} />
+            </div>
           </div>
 
-          {/* Slim centered progress track */}
-          <div className="w-full max-w-xs mx-auto h-1.5 theme-track rounded-full overflow-hidden">
-            <div
-              className="h-full rgb-led-bar rounded-full transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
+          {/* Slim progress track + % indicator */}
+          <div className="flex items-center gap-2.5 max-w-md mx-auto">
+            <div className="flex-1 h-1.5 theme-track rounded-full overflow-hidden">
+              <div
+                className="h-full rgb-led-bar rounded-full transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <span className="sm:hidden font-mono text-[11px] font-bold tabular-nums theme-text-secondary shrink-0">
+              {progressPct}%
+            </span>
           </div>
 
           {/* Compact centered action row */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t theme-border">
             <motion.button
               type="button"
               whileTap={{ scale: 0.98 }}
@@ -577,43 +627,61 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
           proposals.length === 1 ? 'mx-auto' : ''
         }`}
       >
-        <div className="space-y-1.5 w-full flex flex-col items-center text-center">
+        <div className="space-y-2.5 w-full">
           {prop.isRecommended && (
-            <span className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 theme-radius-small rgb-active-chip font-display text-[10px] font-bold uppercase tracking-widest mb-0.5">
-              <GamingRankStarIcon className="w-3 h-3" />
-              <span>Consigliato</span>
-            </span>
+            <div className="flex justify-center">
+              <span className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 theme-radius-small rgb-active-chip font-display text-[10px] font-bold uppercase tracking-widest">
+                <GamingRankStarIcon className="w-3 h-3" />
+                <span>Consigliato</span>
+              </span>
+            </div>
           )}
-          <div className="flex items-center justify-center gap-2 flex-wrap">
-            <span className="font-display text-[11px] font-bold uppercase tracking-widest rgb-text">
-              {prop.kicker}
-            </span>
-            <span className="theme-text-muted" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-mono tabular-nums text-xs font-bold shrink-0 theme-text-secondary">
-              {formatHoursShort(item.remainingHours)}
-            </span>
-            {typeof item.game.metacriticScore === 'number' && !prop.kicker.includes('MC ') && (
-              <>
+
+          <div className="flex items-center gap-3 text-left w-full">
+            <button
+              type="button"
+              onClick={() => setSelectedGameId(item.game.id)}
+              aria-label={`Dettagli di ${item.game.title}`}
+              className="shrink-0 cursor-pointer rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+            >
+              <GameCoverArt
+                game={item.game}
+                className="w-14 sm:w-16 shadow-md hover:scale-[1.03] transition-transform"
+              />
+            </button>
+
+            <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-display text-[11px] font-bold uppercase tracking-wider rgb-text">
+                  {prop.kicker}
+                </span>
                 <span className="theme-text-muted" aria-hidden="true">
                   ·
                 </span>
                 <span className="font-mono tabular-nums text-xs font-bold shrink-0 theme-text-secondary">
-                  MC {item.game.metacriticScore}
+                  {formatHoursShort(item.remainingHours)}
                 </span>
-              </>
-            )}
+                {typeof item.game.metacriticScore === 'number' && !prop.kicker.includes('MC ') && (
+                  <>
+                    <span className="theme-text-muted" aria-hidden="true">
+                      ·
+                    </span>
+                    <MetacriticSquare score={item.game.metacriticScore} size="xs" />
+                  </>
+                )}
+              </div>
+
+              <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide theme-text leading-snug line-clamp-2">
+                {item.game.title}
+              </h3>
+
+              <p className="text-xs font-semibold theme-text-secondary truncate">
+                {item.sessionLabel}
+              </p>
+            </div>
           </div>
 
-          <h3 className="font-display text-lg font-bold uppercase tracking-wide theme-text leading-snug truncate max-w-full text-center">
-            {item.game.title}
-          </h3>
-
-          <p className="text-[13px] font-semibold theme-text-secondary text-center">
-            {item.sessionLabel}
-          </p>
-          <p className="text-[13px] theme-text-muted leading-relaxed line-clamp-2 text-center">
+          <p className="text-[13px] theme-text-muted leading-relaxed line-clamp-2 text-center border-t theme-border pt-2">
             {prop.reason}
           </p>
         </div>
@@ -742,42 +810,55 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
           return (
             <div
               key={entry.planned.game.id}
-              className="p-3.5 glass-well flex flex-col items-center text-center justify-between gap-2.5"
+              className="p-3 glass-well flex flex-col justify-between gap-2.5"
             >
-              <div className="space-y-1 w-full">
-                <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                  <span className="font-display text-[10px] font-bold uppercase tracking-wider rgb-text">
-                    {entry.finishesFirst ? 'Finisce prima' : 'Gioco principale'}
-                  </span>
-                  <span className="theme-text-muted" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="font-mono tabular-nums text-[11px] font-bold theme-text-secondary">
-                    {formatHoursShort(entry.planned.remainingHours)}
-                  </span>
-                  {typeof entry.planned.game.metacriticScore === 'number' && (
-                    <>
-                      <span className="theme-text-muted" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="font-mono tabular-nums text-[11px] font-bold theme-text-secondary">
-                        MC {entry.planned.game.metacriticScore}
-                      </span>
-                    </>
-                  )}
+              <div className="flex items-center gap-2.5 text-left w-full">
+                <button
+                  type="button"
+                  onClick={() => setSelectedGameId(entry.planned.game.id)}
+                  aria-label={`Dettagli di ${entry.planned.game.title}`}
+                  className="shrink-0 cursor-pointer rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+                >
+                  <GameCoverArt
+                    game={entry.planned.game}
+                    className="w-12 shadow-sm hover:scale-[1.03] transition-transform"
+                    dense
+                  />
+                </button>
+
+                <div className="flex-1 min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-display text-[10px] font-bold uppercase tracking-wider rgb-text">
+                      {entry.finishesFirst ? 'Finisce prima' : 'Gioco principale'}
+                    </span>
+                    <span className="theme-text-muted" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] font-bold theme-text-secondary">
+                      {formatHoursShort(entry.planned.remainingHours)}
+                    </span>
+                    {typeof entry.planned.game.metacriticScore === 'number' && (
+                      <>
+                        <span className="theme-text-muted" aria-hidden="true">
+                          ·
+                        </span>
+                        <MetacriticSquare score={entry.planned.game.metacriticScore} size="xs" />
+                      </>
+                    )}
+                  </div>
+
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wide theme-text leading-snug line-clamp-2">
+                    {entry.planned.game.title}
+                  </h3>
+
+                  <p className="text-[11px] theme-text-muted">
+                    <strong className="font-mono theme-text-secondary">
+                      {formatHoursShort(entry.hoursPerEvening)} / sessione
+                    </strong>{' '}
+                    · ~{entry.eveningsToFinish}{' '}
+                    {entry.eveningsToFinish === 1 ? 'sessione' : 'sessioni'}
+                  </p>
                 </div>
-
-                <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wide theme-text truncate">
-                  {entry.planned.game.title}
-                </h3>
-
-                <p className="text-xs theme-text-muted">
-                  <strong className="font-mono theme-text-secondary">
-                    {formatHoursShort(entry.hoursPerEvening)} / sessione
-                  </strong>{' '}
-                  · ~{entry.eveningsToFinish}{' '}
-                  {entry.eveningsToFinish === 1 ? 'sessione' : 'sessioni'}
-                </p>
               </div>
 
               <button
@@ -1011,30 +1092,67 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
         {weeklyRecommendation ? (
           <div className="glass-panel-strong session-spotlight-bg hud-corners overflow-hidden text-center">
             <div className="h-[2px] w-full rgb-led-strip" aria-hidden="true" />
-            <div className="p-4 sm:p-5 flex flex-col items-center text-center space-y-2.5">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedGameId(weeklyRecommendation.planned.game.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedGameId(weeklyRecommendation.planned.game.id);
+                }
+              }}
+              aria-label={`Apri descrizione completa di ${weeklyRecommendation.planned.game.title}`}
+              className="p-4 sm:p-5 flex flex-col items-center space-y-3.5 cursor-pointer transition-colors hover:bg-white/[0.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+            >
               <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1 theme-radius-small rgb-active-chip font-display text-[11px] font-bold uppercase tracking-widest">
                 <GamingRankStarIcon className="w-3.5 h-3.5" />
                 <span>Consigliato</span>
               </span>
 
-              <div className="space-y-1">
-                <h3 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide theme-text text-balance leading-tight">
-                  {weeklyRecommendation.planned.game.title}
-                </h3>
-                <p className="text-xs font-mono tabular-nums theme-text-secondary">
-                  {formatHoursLabel(weeklyRecommendation.planned.remainingHours)} rimaste ·{' '}
-                  {weeklyRecommendation.planned.sessionLabel}
-                </p>
-              </div>
+              <div className="flex items-center gap-3.5 sm:gap-4 text-left w-full max-w-md mx-auto">
+                <div className="shrink-0 rounded-md">
+                  <GameCoverArt
+                    game={weeklyRecommendation.planned.game}
+                    className="w-16 sm:w-20 shadow-lg transition-transform hover:scale-[1.03]"
+                  />
+                </div>
 
-              <p className="text-[13px] theme-text-muted max-w-md mx-auto leading-relaxed">
-                {weeklyRecommendation.reason}
-              </p>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <h3 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide theme-text leading-snug line-clamp-2">
+                    {weeklyRecommendation.planned.game.title}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono tabular-nums theme-text-secondary">
+                    <span>
+                      {formatHoursLabel(weeklyRecommendation.planned.remainingHours)} rimaste
+                    </span>
+                    <span className="theme-text-muted" aria-hidden="true">
+                      ·
+                    </span>
+                    <span>{weeklyRecommendation.planned.sessionLabel}</span>
+                    {typeof weeklyRecommendation.planned.game.metacriticScore === 'number' && (
+                      <>
+                        <span className="theme-text-muted" aria-hidden="true">
+                          ·
+                        </span>
+                        <MetacriticSquare
+                          score={weeklyRecommendation.planned.game.metacriticScore}
+                          size="xs"
+                        />
+                      </>
+                    )}
+                  </div>
+                  <p className="text-[13px] theme-text-muted leading-relaxed line-clamp-2">
+                    {weeklyRecommendation.reason}
+                  </p>
+                </div>
+              </div>
 
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.98 }}
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   scrollBehaviorRef.current = 'smooth';
                   onAcceptGame(weeklyRecommendation.planned.game.id);
                   setSubTab('sessioni');
@@ -1162,13 +1280,12 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
     },
     {
       id: 'ore',
-      label: 'Ore',
+      label: 'Tempo',
       icon: GamingQuestTimerIcon,
     },
     {
       id: 'combo',
       label: 'Combo',
-      count: combos.length,
       icon: GamingComboBladesIcon,
     },
   ];
@@ -1185,7 +1302,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
         <p className="text-[13px] theme-text-muted max-w-md mx-auto">
           {orderedPlan.length === 0
             ? 'Tocca il tasto + in basso a destra per aggiungere il tuo primo gioco al backlog.'
-            : 'Scegli quanto tempo hai questa settimana nella scheda Ore oppure abbina due giochi nella scheda Combo.'}
+            : 'Scegli quanto tempo hai questa settimana nella scheda Tempo oppure abbina due giochi nella scheda Combo.'}
         </p>
       </div>
       {orderedPlan.length > 0 && (
@@ -1196,7 +1313,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
             className="min-h-[42px] px-4 py-2 glass-btn-primary text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <GamingQuestTimerIcon className="w-4 h-4" />
-            <span>Vai a Ore e consigli</span>
+            <span>Vai a Tempo e consigli</span>
           </button>
           {combos.length > 0 && (
             <button
@@ -1245,7 +1362,7 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
         onClick={() => setSubTab(hasActiveGames ? 'sessioni' : 'ore')}
         className="min-h-[42px] px-4 py-2 glass-btn-soft text-xs font-bold uppercase tracking-wider cursor-pointer"
       >
-        {hasActiveGames ? 'Torna alle sessioni attive' : 'Vai alla scheda Ore'}
+        {hasActiveGames ? 'Torna alle sessioni attive' : 'Vai alla scheda Tempo'}
       </button>
     </section>
   );
@@ -1342,6 +1459,31 @@ export const AdessoView: React.FC<AdessoViewProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+
+      <GameDetailsModal
+        game={selectedGameId ? games.find((g) => g.id === selectedGameId) ?? null : null}
+        isInSession={Boolean(selectedGameId && acceptedSet.has(selectedGameId))}
+        preferredSessionHours={preferredSessionHours}
+        recommendationReason={
+          selectedGameId
+            ? weeklyRecommendation?.planned.game.id === selectedGameId
+              ? weeklyRecommendation.reason
+              : proposals.find((p) => p.planned.game.id === selectedGameId)?.reason
+            : undefined
+        }
+        onClose={() => setSelectedGameId(null)}
+        onUpdateGame={onUpdateGame}
+        onStartPlaying={onAcceptGame}
+        onStopPlaying={onRemoveAccepted}
+        onFocusPlaying={(id) => {
+          onFocusSessionGame(id);
+          setSubTab('sessioni');
+        }}
+        onMarkCompleted={onMarkCompleted}
+        onDropGame={onDropGame}
+        onReopenGame={onReopenGame}
+        onDeleteGame={onDeleteGame}
+      />
     </div>
   );
 };

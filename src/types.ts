@@ -1,5 +1,5 @@
 export type GamePriority = 'alta' | 'media' | 'bassa';
-export type GameStatus = 'backlog' | 'playing' | 'completed';
+export type GameStatus = 'backlog' | 'playing' | 'completed' | 'dropped' | 'collection';
 export type DurationMode = 'main' | 'extra' | 'completionist';
 
 export interface GameItem {
@@ -17,8 +17,10 @@ export interface GameItem {
   orderIndex: number;
   rating?: number; // 1..5 star rating on completion
   metacriticScore?: number; // 0..100 critic score
+  coverUrl?: string;
   notes?: string;
   completedAt?: string;
+  droppedAt?: string;
 }
 
 export type SortStrategy = 'quick_wins' | 'balanced' | 'priority';
@@ -90,6 +92,7 @@ export interface BacklogPlan {
   summary: {
     activeCount: number;
     completedCount: number;
+    droppedCount: number;
     totalRemainingHours: number;
   };
 }

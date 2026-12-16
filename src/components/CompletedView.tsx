@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import {
   GamingQuestDoneIcon,
   GamingRadarSearchIcon,
@@ -8,6 +8,9 @@ import {
   GamingStreakFlameIcon,
   GamingTrophyIcon,
 } from './GamingIcons';
+import { GameCoverArt } from './GameCoverArt';
+import { GameDetailsModal } from './GameDetailsModal';
+import { MetacriticSquare } from './MetacriticSquare';
 import { GameItem } from '../types';
 import {
   computeGameXp,
@@ -20,6 +23,10 @@ import { formatHoursLabel, formatHoursShort, getTargetHours } from '../utils/sch
 interface CompletedViewProps {
   games: GameItem[];
   onSaveRating: (id: string, rating: number) => void;
+  onUpdateGame: (id: string, patch: Partial<GameItem>) => void;
+  onStartPlaying: (id: string) => void;
+  onFocusPlaying: (id: string) => void;
+  onDropGame: (id: string) => void;
   onReopenGame: (id: string) => void;
   onDeleteGame: (id: string) => void;
 }
@@ -29,10 +36,15 @@ const CALM_EASE = [0.25, 0.1, 0.25, 1] as const;
 export const CompletedView: React.FC<CompletedViewProps> = ({
   games,
   onSaveRating,
+  onUpdateGame,
+  onStartPlaying,
+  onFocusPlaying,
+  onDropGame,
   onReopenGame,
   onDeleteGame,
 }) => {
   const [search, setSearch] = useState('');
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
 
   const allCompletedGames = useMemo(
     () =>
@@ -51,6 +63,11 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
     if (!q) return allCompletedGames;
     return allCompletedGames.filter((g) => g.title.toLowerCase().includes(q));
   }, [allCompletedGames, search]);
+
+  const selectedGame = useMemo(
+    () => (selectedGameId ? games.find((g) => g.id === selectedGameId) ?? null : null),
+    [games, selectedGameId]
+  );
 
   const stats = useMemo(
     () => computePlayerGamification(allCompletedGames),
@@ -221,49 +238,72 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.18), ease: CALM_EASE }}
-                className={`relative p-4 sm:p-5 space-y-3 text-center ${
-                  finishedToday ? 'glass-panel-strong' : 'glass-panel'
+                onClick={() => setSelectedGameId(g.id)}
+                className={`relative p-4 sm:p-5 space-y-3 text-center cursor-pointer transition-colors ${
+                  finishedToday ? 'glass-panel-strong' : 'glass-panel theme-row-hover'
                 }`}
               >
                 <button
                   type="button"
-                  onClick={() => onDeleteGame(g.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteGame(g.id);
+                  }}
                   aria-label={`Elimina ${g.title}`}
                   className="absolute top-3.5 right-3.5 min-h-[38px] min-w-[38px] flex items-center justify-center theme-icon-btn hover:text-rose-500 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
 
-                <div className="px-10 space-y-1">
-                  <div className="flex items-baseline justify-center gap-2 flex-wrap">
-                    <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide theme-text text-center">
-                      {g.title}
-                    </h3>
-                    {g.releaseYear && (
-                      <span className="font-mono text-xs tabular-nums theme-text-muted">
-                        ({g.releaseYear})
+                <div className="flex items-center gap-3.5 sm:gap-4 text-left pr-9">
+                  <GameCoverArt
+                    game={g}
+                    variant="completed"
+                    className="w-14 sm:w-16 shadow-md"
+                  />
+
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide theme-text leading-snug line-clamp-2">
+                        {g.title}
+                      </h3>
+                      {g.releaseYear && (
+                        <span className="font-mono text-xs tabular-nums theme-text-muted shrink-0">
+                          ({g.releaseYear})
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-xs font-medium theme-text-muted truncate">
+                      {g.platform || 'Console / PC'}
+                    </p>
+
+                    <div className="text-[13px] theme-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span
+                        className={
+                          finishedToday
+                            ? 'rgb-text font-semibold'
+                            : 'theme-text-secondary font-medium'
+                        }
+                      >
+                        {formatCompletionDateLabel(g.completedAt)}
                       </span>
-                    )}
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums theme-text-secondary">
+                        {formatHoursShort(targetH)}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums font-bold rgb-text">
+                        +{earnedXp} XP
+                      </span>
+                      {typeof g.metacriticScore === 'number' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <MetacriticSquare score={g.metacriticScore} size="xs" />
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-[13px] theme-text-muted flex flex-wrap items-center justify-center gap-x-1.5">
-                    <span
-                      className={
-                        finishedToday
-                          ? 'rgb-text font-semibold'
-                          : 'theme-text-secondary font-medium'
-                      }
-                    >
-                      {formatCompletionDateLabel(g.completedAt)}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums theme-text-secondary">
-                      {formatHoursShort(targetH)}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums font-bold rgb-text">
-                      +{earnedXp} XP
-                    </span>
-                  </p>
                 </div>
 
                 {/* Interactive Star Rating */}
@@ -279,7 +319,10 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
                           key={star}
                           type="button"
                           whileTap={{ scale: 0.9 }}
-                          onClick={() => onSaveRating(g.id, star)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSaveRating(g.id, star);
+                          }}
                           aria-label={`Vota ${g.title} ${star} stelle`}
                           className={`min-h-[38px] min-w-[38px] theme-radius-small flex items-center justify-center transition-colors cursor-pointer ${
                             active
@@ -293,23 +336,23 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
                     })}
                   </div>
                 </div>
-
-                <div className="flex justify-center pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onReopenGame(g.id)}
-                    aria-label={`Rimetti ${g.title} nel backlog`}
-                    className="min-h-[38px] px-3.5 py-1.5 glass-btn-soft font-display text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Rimetti nel backlog</span>
-                  </button>
-                </div>
               </motion.article>
             );
           })}
         </section>
       )}
+
+      <GameDetailsModal
+        game={selectedGame}
+        isInSession={false}
+        onClose={() => setSelectedGameId(null)}
+        onUpdateGame={onUpdateGame}
+        onStartPlaying={onStartPlaying}
+        onFocusPlaying={onFocusPlaying}
+        onDropGame={onDropGame}
+        onReopenGame={onReopenGame}
+        onDeleteGame={onDeleteGame}
+      />
     </div>
   );
 };
