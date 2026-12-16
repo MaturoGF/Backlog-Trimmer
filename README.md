@@ -1,3 +1,13 @@
+<img width="1080" height="2340" alt="Screenshot_20261216_154959_Backlog Trimmer" src="https://github.com/user-attachments/assets/3c8c1bf6-36a2-4d97-8eb2-823cb4e3d0cc" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154947_Backlog Trimmer" src="https://github.com/user-attachments/assets/1614a02e-8f05-424a-92fd-02ad502e2d83" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154935_Backlog Trimmer" src="https://github.com/user-attachments/assets/8bdfae9a-789f-43ba-94b9-513f8895556a" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154917_Backlog Trimmer" src="https://github.com/user-attachments/assets/95dccbf8-2633-4d25-b6bb-abcb598ff876" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154904_Backlog Trimmer" src="https://github.com/user-attachments/assets/759e7647-026c-444d-899d-a3d92196d30a" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154841_Backlog Trimmer" src="https://github.com/user-attachments/assets/75265275-cf61-4f97-ad4d-7944824b14dd" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154827_Backlog Trimmer" src="https://github.com/user-attachments/assets/66fec3d9-eef8-4f78-8ded-f4260a456d5b" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154821_Backlog Trimmer" src="https://github.com/user-attachments/assets/ed593f39-877d-459b-9d5f-c4b21de1d796" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154808_Backlog Trimmer" src="https://github.com/user-attachments/assets/9029d30c-f907-4fd8-ae32-f5bc94a99d2f" />
+<img width="1080" height="2340" alt="Screenshot_20261216_154746_Backlog Trimmer" src="https://github.com/user-attachments/assets/adfe05fb-3c06-4c24-b787-41033360a45c" />
 # 🎮 Backlog Trimmer
 
 **Your gaming backlog, under control.**
