@@ -73,3 +73,14 @@ The project is open source, and its source code is available in this repository.
 
 **Stop wondering what to play. Start finishing your backlog.**
 
+<img width="300" height="650" alt="Screenshot_20261216_154959_Backlog Trimmer" src="https://github.com/user-attachments/assets/6c2ecc7c-8058-486c-914f-1e23ced6a36a" />
+<img width="300" height="650" alt="Screenshot_20261216_154947_Backlog Trimmer" src="https://github.com/user-attachments/assets/56b550a4-ffe6-4477-8b93-a6da815c7904" />
+<img width="300" height="650" alt="Screenshot_20261216_154935_Backlog Trimmer" src="https://github.com/user-attachments/assets/82237ed3-a429-429b-9abd-1643e070e8f6" />
+<img width="300" height="650" alt="Screenshot_20261216_154917_Backlog Trimmer" src="https://github.com/user-attachments/assets/772d8c7a-c164-4443-b283-d4ca52b8b19e" />
+<img width="300" height="650" alt="Screenshot_20261216_154904_Backlog Trimmer" src="https://github.com/user-attachments/assets/3b645aa7-7a68-433d-af19-4bd5c37b4978" />
+<img width="300" height="650" alt="Screenshot_20261216_154841_Backlog Trimmer" src="https://github.com/user-attachments/assets/00f57e32-b975-4c59-8708-68383c2b3289" />
+<img width="300" height="650" alt="Screenshot_20261216_154827_Backlog Trimmer" src="https://github.com/user-attachments/assets/091cd218-6219-4bfb-b9d9-c2fe080a09b5" />
+<img width="300" height="650" alt="Screenshot_20261216_154821_Backlog Trimmer" src="https://github.com/user-attachments/assets/7e1b1d85-48f8-4c99-86eb-7b22dbabf28e" />
+<img width="300" height="650" alt="Screenshot_20261216_154808_Backlog Trimmer" src="https://github.com/user-attachments/assets/a3aa0a86-8540-42de-92ce-287a1b30ceb5" />
+<img width="300" height="650" alt="Screenshot_20261216_154746_Backlog Trimmer" src="https://github.com/user-attachments/assets/eb8d762a-0b64-49b2-9363-5a476be0098b" />
+
